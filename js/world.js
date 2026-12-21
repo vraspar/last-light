@@ -1,7 +1,7 @@
 // The valley: a ring of mountains, a forest on the shore, and falling snow.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { U, SKY_GLSL, SUN_AZ } from './sky.js';
+import { plantForest, stand } from './trees.js';
 
 export const LAKE_R = 66;
 let seed = 7; export const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -22,6 +22,7 @@ export function groundHeight(x, z) {
   return bank + hill + mtn;
 }
 
+let bank = null; // the shore part of the ground, kept for the shadows of the trees
 export function createTerrain() {
   const A = 420, R = 92, pos = [], idx = [];
   const rs = []; for (let i = 0; i < R; i++) rs.push(LAKE_R - 1.4 + 1700 * Math.pow(i / (R - 1), 2.35));
@@ -68,67 +69,67 @@ export function createTerrain() {
         gl_FragColor=vec4(col,1.);
       }`,
   });
+  bank = { at: g.attributes.position, idx: idx.slice(0, rs.filter(r => r < SHADE_R1).length * A * 6) };
   const m = new THREE.Mesh(g, mat); m.frustumCulled = false; return m;
 }
 
-function treeGeo() {
-  // tiers of drooping boughs: ragged skirts, not smooth cones
-  const parts = [], tiers = 7, S = 11;
-  for (let i = 0; i < tiers; i++) {
-    const f = i / (tiers - 1), r0 = 0.235 * (1 - f * 0.86), y0 = 0.10 + f * 0.70, h = 0.235 * (1 - f * 0.42);
-    const pos = [], idx = []; pos.push(0, y0 + h, 0);
-    for (let s = 0; s < S * 2; s++) { const a = (s / (S * 2)) * 6.2832 + i * 1.7, k = s % 2 ? 0.66 : 1.0 + 0.16 * Math.sin(s * 5.1 + i * 3); pos.push(Math.cos(a) * r0 * k, y0 - (s % 2 ? -0.03 : 0.022), Math.sin(a) * r0 * k); }
-    for (let s = 0; s < S * 2; s++) idx.push(0, 1 + ((s + 1) % (S * 2)), 1 + s);
-    let g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g = g.toNonIndexed(); g.computeVertexNormals(); parts.push(g);
+const RING = LAKE_R + 20, SHADE_R0 = 64, SHADE_R1 = 176; // trees up to RING carry the lights
+export function createForest(count = 620) {
+  const trees = [], low = count < 500, sx = Math.sin(SUN_AZ), sz = Math.cos(SUN_AZ), rr = (a, b) => a + (b - a) * rnd();
+  const open = (x, z, r) => { let az = Math.atan2(x, z) - SUN_AZ; az = Math.atan2(Math.sin(az), Math.cos(az)); return Math.hypot(x + 25, z + 80) < 23 || (Math.abs(az) < 0.17 && rnd() < 0.96); }; // the cabin's clearing, and a window for the sun
+  const plant = (a, r, h, gap, v) => {
+    const x = Math.sin(a) * r, z = Math.cos(a) * r; if (open(x, z, r) || trees.some(t => Math.hypot(t.x - x, t.z - z) < gap)) return; const k = rnd();
+    trees.push({ x, y: groundHeight(x, z) - 0.22, z, h, r, v: v ?? (h < 5.5 ? 3 : k < 0.44 ? 0 : k < 0.78 ? 1 : k < 0.92 ? 2 : 3), yaw: rr(0, 6.2832), wide: rr(0.84, 1.18), lx: rr(-0.03, 0.03) * (rnd() < 0.12 ? 2.6 : 1), lz: rr(-0.03, 0.03) * (rnd() < 0.12 ? 2.6 : 1), snow: rr(0.74, 1), lit: 1 - ss(RING, RING + 12, r) });
+  };
+  // the ring at the shore never opens wide, so from above it is a wreath; its clearings hold young trees, so from the ice it is a forest edge
+  const n1 = low ? 118 : 150, n2 = low ? 84 : 122;
+  for (let i = 0; i < n1; i++) { const a = (i + rr(-0.42, 0.42)) / n1 * 6.2832, c = vn(Math.sin(a) * 7 + 20, Math.cos(a) * 7 + 20), tall = c > 0.40 + rr(-0.12, 0.12); plant(a, LAKE_R + (tall ? rr(6.0, 11.5) : rr(4.2, 8.0)), tall ? rr(7, 10.5) + 5.5 * rnd() * c : rr(2.4, 5.2), 1.5); }
+  for (let i = 0; i < n2; i++) { const a = (i + rr(-0.45, 0.45)) / n2 * 6.2832; plant(a, LAKE_R + rr(12, 19), rr(8.5, 12.5) + 4 * rnd() * vn(Math.sin(a) * 9 + 3, Math.cos(a) * 9), 2.0); }
+  for (let guard = 0; trees.length < count && guard < 20000; guard++) { // behind it: clumps and clearings up the slope
+    const r = LAKE_R + 17 + Math.pow(rnd(), 1.35) * 95, a = rnd() * 6.2832, x = Math.sin(a) * r, z = Math.cos(a) * r; if (vn(x * 0.045 + 2, z * 0.045) < 0.42 + 0.14 * rnd()) continue;
+    plant(a, r, rnd() < 0.12 ? rr(3.5, 5.5) : 7 + rnd() * 9 * (0.55 + 0.45 * vn(x * 0.02, z * 0.02 + 7)), 2.3);
   }
-  let t = new THREE.CylinderGeometry(0.012, 0.022, 0.16, 5, 1, true).toNonIndexed(); t.translate(0, 0.07, 0); t.deleteAttribute('uv'); parts.push(t);
-  return mergeGeometries(parts);
+  for (const t of trees) { t.shade = -9; for (const o of trees) { const dx = o.x - t.x, dz = o.z - t.z, d = dx * sx + dz * sz, l = Math.abs(dx * sz - dz * sx); if (d > 1.5 && l < 0.13 * o.h + 0.4) t.shade = Math.max(t.shade, o.y + o.h * (0.92 - 0.5 * l / (0.13 * o.h + 0.4)) - d * 0.14 - t.y); } } // the row in front takes the low sun from the foot of the next
+  const f = plantForest(trees, GLOW, low); if (bank) f.add(treeShade(trees, sx, sz)); return f;
 }
 
-export function createForest(count = 620) {
-  const geo = treeGeo(), inst = new THREE.InstancedBufferGeometry(); inst.setAttribute('position', geo.attributes.position); inst.setAttribute('normal', geo.attributes.normal);
-  const off = [], trees = []; let guard = 0;
-  while (trees.length < count && guard++ < 20000) {
-    const r = LAKE_R + 7 + Math.pow(rnd(), 1.5) * 105, a = rnd() * 6.2832, x = Math.sin(a) * r, z = Math.cos(a) * r;
-    if (vn(x * 0.035 + 2, z * 0.035) < 0.36 + 0.15 * rnd()) continue;
-    if (Math.hypot(x + 25, z + 80) < 23) continue;                                     // the cabin's clearing
-    let az = Math.atan2(x, z) - SUN_AZ; az = Math.atan2(Math.sin(az), Math.cos(az)); if (Math.abs(az) < 0.17 && rnd() < 0.94) continue; // leave the sun a window
-    if (trees.some(t => Math.hypot(t.x - x, t.z - z) < 2.6)) continue;
-    const h = 7 + rnd() * 9 * (0.55 + 0.45 * vn(x * 0.02, z * 0.02 + 7)); trees.push({ x, y: groundHeight(x, z) - 0.25, z, h, r }); off.push(x, groundHeight(x, z) - 0.25, z, h);
-  }
-  inst.setAttribute('off', new THREE.InstancedBufferAttribute(new Float32Array(off), 4)); inst.instanceCount = trees.length;
-  const mat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...U, uGlow: GLOW.uGlow, uKiss: GLOW.uKiss },
-    vertexShader: /* glsl */`attribute vec4 off; varying vec3 w; varying vec3 n; varying float vy; varying vec4 vo; uniform float uTime;
-      void main(){ float a=off.x*3.1+off.z; mat2 R=mat2(cos(a),sin(a),-sin(a),cos(a)); vec3 p=position*off.w; p.xz=R*p.xz; float sway=sin(uTime*.7+off.x)*.0016*p.y*p.y; p.x+=sway;
-        w=p+off.xyz; n=normal; n.xz=R*n.xz; vy=position.y; vo=off; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }`,
-    fragmentShader: SKY_GLSL + /* glsl */`varying vec3 w; varying vec3 n; varying float vy; varying vec4 vo; uniform float uGlow; uniform vec2 uKiss;
-      void main(){ vec3 N=normalize(n); if(!gl_FrontFacing) N=-N;
-        float sn=smoothstep(.18,.62,N.y+(vn(w.xz*3.+w.y*2.)-.5)*.75+(h21(vo.xz)-.5)*.3);
-        vec3 alb=mix(vec3(.016,.024,.024),vec3(.62,.68,.78),sn*.85);
-        vec3 up=skyBase(vec3(0.,1.,0.))*1.5+skyBase(normalize(vec3(-uSun.x,.3,-uSun.z)))*.4;
-        float d=max(dot(N,uKey),0.);
-        vec3 col=alb*(up*(.4+.6*max(N.y,0.))+uKeyCol*d*.6);
-        vec3 V=normalize(cameraPosition-w); float rim=pow(max(dot(-V,uSun),0.),6.); col+=uKeyCol*rim*.035*(1.-abs(N.y));
-        float lit=smoothstep(0.,6.,uGlow-distance(vo.xz,uKiss)); col+=(alb+.02)*vec3(1.5,.72,.26)*lit*.26;
-        float dist=length(w-cameraPosition); vec3 fog=skyBase(normalize(vec3(-V.x,.02,-V.z)));
-        col=mix(col,fog,(1.-exp(-dist*.0011))*.85); gl_FragColor=vec4(col,1.); }` });
-  const m = new THREE.Mesh(inst, mat); m.frustumCulled = false; m.userData.trees = trees; return m;
+// Long soft shadows and the dark hollow at each foot, painted once around the shore and laid over the ground's own triangles.
+function treeShade(trees, sx, sz) {
+  const W = 2048, H = 256, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'lighter';
+  const dab = col => { const d = document.createElement('canvas'); d.width = d.height = 48; const q = d.getContext('2d'), l = q.createRadialGradient(24, 24, 0, 24, 24, 24); for (const [s, a] of [[0, 1], [0.35, 0.78], [0.7, 0.22], [1, 0]]) l.addColorStop(s, `rgba(${col},${a})`); q.fillStyle = l; q.fillRect(0, 0, 48, 48); return d; }, sun = dab('255,0,0'), foot = dab('0,255,0');
+  const put = (img, x, z, R, a) => { const r = Math.hypot(x, z); if (r < SHADE_R0 + 1 || r > SHADE_R1) return; const w = 2 * R / (6.2832 * r) * W, h = 2 * R / (SHADE_R1 - SHADE_R0) * H, u = (Math.atan2(x, z) / 6.2832 + 0.5) * W, v = (r - SHADE_R0) / (SHADE_R1 - SHADE_R0) * H; g.globalAlpha = a; g.drawImage(img, u - w / 2, v - h / 2, w, h); if (u < w) g.drawImage(img, u - w / 2 + W, v - h / 2, w, h); if (u > W - w) g.drawImage(img, u - w / 2 - W, v - h / 2, w, h); };
+  for (const t of trees) { const R = 0.17 * t.h * t.wide, L = t.h * 3.6; put(foot, t.x, t.z, R * 1.5, 0.95); for (let s = R * 0.4; s < L; s += R * 0.75) put(sun, t.x - sx * s, t.z - sz * s, Math.max(0.5, R * 1.25 * (1 - 0.8 * s / L)), 0.62 * (1 - s / L)); }
+  const tex = new THREE.CanvasTexture(c); tex.wrapS = THREE.RepeatWrapping; tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter; tex.flipY = false;
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', bank.at); geo.setIndex(bank.idx);
+  const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, uniforms: { uKeyCol: U.uKeyCol, uShade: { value: tex } },
+    vertexShader: 'varying vec2 q; void main(){ q=position.xz; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }',
+    fragmentShader: `varying vec2 q; uniform vec3 uKeyCol; uniform sampler2D uShade; void main(){ float r=length(q); vec4 s=texture2D(uShade,vec2(atan(q.x,q.y)/6.2831853+.5,(r-${SHADE_R0}.)/${SHADE_R1 - SHADE_R0}.)); float k=smoothstep(${LAKE_R}.,${LAKE_R + 4}.,r);
+      gl_FragColor=vec4(mix(vec3(1.),vec3(.30,.45,.74),s.r*k*.85*smoothstep(0.,.45,uKeyCol.r/5.9))*mix(vec3(1.),vec3(.36,.42,.52),s.g*k),1.); }` });
+  const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; m.renderOrder = -1; return m;
 }
 
 // When the cars touch, the forest lights up in a ring that spreads out from them.
 export const GLOW = { uGlow: { value: -20 }, uKiss: { value: new THREE.Vector2() }, uPx: { value: 1 } };
 export function createFairyLights(trees, per = 34) {
-  const near = [...trees].sort((a, b) => a.r - b.r).slice(0, 300), p = [], s = [];
-  for (const t of near) for (let i = 0; i < per; i++) {
-    const f = (i + rnd() * 0.6) / per, a = f * 30 + t.x, y = 0.12 + f * 0.82, r = 0.225 * (1 - f * 0.92);
-    p.push(t.x + Math.cos(a) * r * t.h, t.y + y * t.h, t.z + Math.sin(a) * r * t.h); s.push(rnd());
-  }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('s', new THREE.Float32BufferAttribute(s, 1));
+  // every stretch of shore gets the same number of lights, wound round its trees and hung on real boughs
+  const ARCS = 60, arcs = Array.from({ length: ARCS }, () => []), p = [], s = [], foot = []; for (const t of trees) if (t.lit > 0) arcs[Math.floor((Math.atan2(t.x, t.z) / 6.2832 + 0.5) * ARCS) % ARCS].push(t);
+  const each = 300 * per / arcs.filter(a => a.length > 1).length, size = t => Math.pow(t.h, 1.4) * t.lit * (t.r < LAKE_R + 12 ? 1.5 : 1);
+  for (const arc of arcs) { const all = arc.reduce((n, t) => n + size(t), 0); for (const t of arc) {
+    const n = Math.min(Math.round(each * size(t) / all), Math.round(per * 0.32 * t.h)), used = new Set(), turns = 3.2 + t.h * 0.32, a0 = t.yaw * 3;
+    for (let i = 0, from = 0; i < n; i++) { const f = 1 - Math.sqrt(1 - (i + rnd() * 0.7) / n * 0.97), a = a0 + f * turns * 6.2832, ca = Math.cos(a), sa = Math.sin(a), y = 0.06 + f * 0.9; let best = -1, bd = 1e9; // more lights where the tree is wide
+      while (from < t.spots.length - 1 && t.spots[from][1] < y - 0.07) from++;
+      for (let k = from; k < t.spots.length; k++) { const q = t.spots[k], h = q[1] - y; if (h > 0.07 && best >= 0) break; if (used.has(k)) continue; const d = h * h * 9 + (1 - q[4] * ca - q[5] * sa) * q[3] * q[3] * 6 - q[3] * 0.05; if (d < bd) { bd = d; best = k; } }
+      if (best < 0) break; used.add(best); p.push(...stand(t, t.spots[best])); foot.push(t.x, t.y); s.push(rnd()); }
+    p.push(...stand(t, [0, 0.35, 0])); foot.push(t.x, t.y); s.push(2 + rnd()); // the soft light around a whole tree, seen only from far off
+  } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('s', new THREE.Float32BufferAttribute(s, 1)); g.setAttribute('foot', new THREE.Float32BufferAttribute(foot, 2));
   const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { ...U, ...GLOW },
-    vertexShader: /* glsl */`attribute float s; uniform float uGlow,uTime,uPx; uniform vec2 uKiss; varying float a;
-      void main(){ vec4 v=viewMatrix*vec4(position,1.); gl_Position=projectionMatrix*v; float d=uGlow-distance(position.xz,uKiss)-s*4.;
-        float on=smoothstep(0.,2.5,d); a=on*(.55+.45*sin(uTime*(1.2+s*2.)+s*40.))+exp(-d*d*.25)*1.6*step(-3.,d); gl_PointSize=clamp(uPx*(.34)/-v.z,1.6,26.); if(a<.004) gl_Position=vec4(2.,2.,2.,1.); }`,
-    fragmentShader: 'varying float a; void main(){ float d=length(gl_PointCoord-.5)*2.; float c=exp(-d*d*5.); gl_FragColor=vec4(vec3(4.6,2.15,.68)*a*c,1.); }' });
+    vertexShader: /* glsl */`attribute float s; attribute vec2 foot; uniform float uGlow,uTime,uPx; uniform vec2 uKiss; varying float a; varying vec3 c;
+      void main(){ vec3 w=position; float h=w.y-foot.y; w.x+=sin(uTime*.7+foot.x)*.0016*h*h; vec4 v=viewMatrix*vec4(w,1.); v.xyz*=1.-.22/max(-v.z,1.); gl_Position=projectionMatrix*v; float all=step(1.5,s), k=fract(s), d=uGlow-distance(position.xz,uKiss)-k*4.;
+        float berry=step(.90,fract(k*61.7)); c=mix(vec3(4.6,2.15,.68),vec3(4.4,.16,.09),berry);
+        float on=smoothstep(0.,2.5,d); a=on*(.55+.45*sin(uTime*(1.2+k*2.)+k*40.))+exp(-d*d*.25)*1.6*step(-3.,d); gl_PointSize=clamp(uPx*(.34+.10*berry)/-v.z,3.2,26.);
+        if(all>.5){ c=vec3(1.9,.74,.17); a=on*.20*smoothstep(55.,120.,-v.z); gl_PointSize=min(uPx*(h*2.1+1.2)/-v.z,120.); } if(a<.004) gl_Position=vec4(2.,2.,2.,1.); }`,
+    fragmentShader: 'varying float a; varying vec3 c; void main(){ float d=length(gl_PointCoord-.5)*2.; float k=exp(-d*d*5.); gl_FragColor=vec4(c*a*k,1.); }' });
   const m = new THREE.Points(g, mat); m.frustumCulled = false; return m;
 }
 
