@@ -11,7 +11,7 @@ import { createCar } from './car.js';
 import { createCabin, createRobin } from './props.js';
 import { createAudio } from './audio.js';
 
-import { Guide, isHalf, CLEFT, REST } from './heart.js';
+import { Guide, isHalf, tail, CLEFT, REST } from './heart.js';
 import { layout, svg, carve } from './letters.js';
 const $ = id => document.getElementById(id), lerp = THREE.MathUtils.lerp, cl = THREE.MathUtils.clamp, ease = (r, dt) => 1 - Math.exp(-r * dt), sm = x => { x = cl(x, 0, 1); return x * x * (3 - 2 * x); }, V = (x, y, z) => new THREE.Vector3(x, y, z);
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), touch = matchMedia('(pointer:coarse)').matches, low = touch || (navigator.deviceMemory && navigator.deviceMemory < 4);
@@ -101,7 +101,7 @@ function toMeet() {
 function approach(o) { // the last metres drive themselves: round to the front, then nose to nose
   hush(); bars(true); const g = meet.g, f = V(Math.sin(g.h), 0, Math.cos(g.h)), N = Math.abs(cars[0].anchors.nose.z) + Math.abs(cars[1].anchors.nose.z), T = V(g.x, 0, g.z).addScaledVector(f, N - 0.05), p = V(o.x, 0, o.z), rel = p.clone().sub(V(g.x, 0, g.z)), n = V(-f.z, 0, f.x), side = Math.sign(rel.dot(n)) || 1, pts = [p, p.clone().add(V(o.vx, 0, o.vz).multiplyScalar(0.35))];
   if (meet.heart && rel.dot(f) > 2) pts.push(T.clone().addScaledVector(p.clone().sub(T).normalize(), 2.4)); else if (rel.dot(f) < 7) { if (rel.dot(f) < -2) pts.push(V(g.x, 0, g.z).addScaledVector(n, side * 6.5)); pts.push(V(g.x, 0, g.z).addScaledVector(n, side * 6.2).addScaledVector(f, 7.5)); pts.push(T.clone().addScaledVector(f, 8.5).addScaledVector(n, side * 2.6)); }
-  if (pts.length !== 3 || !meet.heart) pts.push(T.clone().addScaledVector(f, 4.2), T.clone().addScaledVector(f, 2)); pts.push(T); const c = new THREE.CatmullRomCurve3(pts, false, 'centripetal'); meet.c = c; meet.L = c.getLength(); meet.s = 0; meet.v = Math.max(5, Math.min(12, Math.hypot(o.vx, o.vz))); meet.h = meet.h0 = o.h; meet.f = f; meet.k = T.clone().addScaledVector(f, -cars[1].anchors.nose.z); meet.T = T; go('approach');
+  if (pts.length !== 3 || !meet.heart) pts.push(T.clone().addScaledVector(f, 4.2), T.clone().addScaledVector(f, 2)); pts.push(T); const way = meet.heart && rel.dot(f) > 2 && tail(o, [T.x + f.x * 1.25, T.z + f.z * 1.25]), c = new THREE.CatmullRomCurve3(way ? [...way.slice(0, -1).map(q => V(q[0], 0, q[1])), ...[1, 0.5, 0].map(k => T.clone().addScaledVector(f, k))] : pts, false, 'centripetal'); meet.c = c; meet.L = c.getLength(); meet.s = 0; meet.v = Math.max(5, Math.min(12, Math.hypot(o.vx, o.vz))); meet.h = meet.h0 = o.h; meet.f = f; meet.k = T.clone().addScaledVector(f, -cars[1].anchors.nose.z); meet.T = T; go('approach');
   const s1 = n.clone(), sun = V(U.uKey.value.x, 0, U.uKey.value.z).normalize(); meet.view = s1.dot(sun) > 0 ? s1.negate() : s1; guide = null; meet.shot = -1; meet.near = 0; if (audio.approach) audio.approach(); else audio.setParty(0.45, 0.85);
 }
 function touching() { // the last of the sun was between them. They touch, and it is gone.
@@ -174,7 +174,7 @@ function tick(dt) {
   else if (S === 'film') { if (filmStep(dt, 0)) { drawAll(film.P, 0, film.drawn, film.D); if (film.preview) { G.preview = true; toMeet(); } else toMeet(); } }
   else if (S === 'meetfilm') { live[0] = meet.g; bodies[0].place(meet.g, dt); dusk = Math.min(0.52, dusk + dt / 90); if (filmStep(dt, 1)) { drawAll(film.P, 1, film.drawn, film.D); const P = film.P, e = poseAt(P, film.D - 0.01, {}); meet.rec = P; film = null; approach(e); } }
   else if (S === 'approach') {
-    const M = meet, left = M.L - M.s, v = Math.min(M.v, 0.20 + left * 0.82, 9); M.v += (9 - M.v) * ease(1, dt); M.s = Math.min(M.L, M.s + v * dt); const u = M.s / M.L, p = M.c.getPointAt(u), q = M.c.getTangentAt(Math.min(0.9999, u)), h = Math.atan2(q.x, q.z), hh = left < 2.2 ? Math.atan2(-M.f.x, -M.f.z) : h; if (M.heart) M.h = M.h0 + wrap(Math.atan2(-M.f.x, -M.f.z) - M.h0) * sm(u * 1.15); else M.h += wrap(hh - M.h) * ease(left < 4 ? 7 : 4.5, dt); // on the heart it slides in on one clean arc
+    const M = meet, left = M.L - M.s, v = Math.min(M.v, 0.20 + left * 0.82, 9); M.v += (9 - M.v) * ease(1, dt); M.s = Math.min(M.L, M.s + v * dt); const u = M.s / M.L, p = M.c.getPointAt(u), q = M.c.getTangentAt(Math.min(0.9999, u)), h = Math.atan2(q.x, q.z), hh = left < 2.2 ? Math.atan2(-M.f.x, -M.f.z) : h; if (M.heart) M.h = M.h0 + wrap(Math.atan2(-M.f.x, -M.f.z) - M.h0) * sm((u - 0.26) / 0.62); else M.h += wrap(hh - M.h) * ease(left < 4 ? 7 : 4.5, dt); // on the heart it slides in on one clean arc
     const c = { x: p.x, z: p.z, h: M.h, vx: q.x * v, vz: q.z * v }; bodies[1].brake = left < 5 ? 0.6 : 0; bodies[1].place(c, dt, 0.4); stamps[1].to(c.x, c.z, c.h); live[1] = c; live[0] = M.g; bodies[0].place(M.g, dt); spray.from(c, dt, 0.4); bodies[1].lights = sm((left - 0.10) / 2.6) * 0.9; bodies[0].lights = sm((left - 0.35) / 2.2) * 0.8; beam = Math.min(beam, sm((left - 1) / 5)); dusk += (0.5 - dusk) * ease(0.9, dt); // the headlights close like eyes
     audio.setEngine({ on: true, rpm: cl(0.06 + v / 22, 0, 1), load: 0.2 }); audio.setSlide(cl(v / 40, 0, 1)); kissCam(dt, left); if (left < 0.012 || u >= 0.9999) { M.car = c; touching(); }
   }

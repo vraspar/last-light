@@ -59,7 +59,7 @@ export function findDownbeat(buffer) {
   return shifts.length ? shifts[shifts.length >> 1] : DOWNBEAT;
 }
 
-// Twelve bars from the downbeat. The last 60 ms melt into the 60 ms that lead up to the downbeat,
+// The part of the song that repeats, from the downbeat. The last 60 ms melt into the 60 ms that lead up to the downbeat,
 // so the wrap runs straight into the first kick.
 export function makeLoop(ctx, source, onset) {
   const rate = source.sampleRate, length = Math.round(LOOP_BEATS * SPB * rate), fade = Math.round(CROSSFADE * rate);

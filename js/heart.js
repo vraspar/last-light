@@ -31,6 +31,12 @@ export class Guide {
   // A faint broken line in the snow map, in the channel tyres never use.
   stamp(tracks) { const P = this.P, w = 0.24; for (let i = 5; i + 2 < P.length - 3; i += 4) { const a = P[i], b = P[i + 2], d = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / d * w, nz = (b[0] - a[0]) / d * w; tracks.quad({ lx: a[0] - nx, lz: a[1] - nz, rx: a[0] + nx, rz: a[1] + nz }, { lx: b[0] - nx, lz: b[1] - nz, rx: b[0] + nx, rz: b[1] + nz }, 2, 2); } tracks.flush(); }
 }
+// The last metres of the right half: from where the car is, along the heart's own curve, easing over to the place it stops.
+export function tail(o, stop) {
+  const P = half(1); let j = 0, b = 1e9; P.forEach((q, i) => { const d = Math.hypot(q[0] - o.x, q[1] - o.z); if (d < b) { b = d; j = i; } }); const n = P.length - 1 - j; if (b > 4 || n < 10 || n > 40) return null;
+  const v = Math.hypot(o.vx, o.vz) || 1, L = n * STEP, a = P[j], c = P[j + 1], e = P[n + j], out = [];
+  for (let i = 0; i <= n; i++) { const s = i / n, r = 1 - s, w = s * s * (3 - 2 * s), k = s * r * r * L, at = m => P[j + i][m] + ((m ? o.z : o.x) - a[m]) * (1 - w) + ((m ? o.vz : o.vx) / v - (c[m] - a[m]) / STEP) * k + (stop[m] - e[m]) * w; out.push([at(0), at(1)]); } return out;
+}
 // Did somebody draw the left half?
 export function isHalf(P) {
   const e = P[P.length - 1]; if (!e || Math.hypot(e[0] - REST.x, e[1] - REST.z) > 7) return false; const H = half(-1); let n = 0, m = 0;
