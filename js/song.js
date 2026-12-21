@@ -4,7 +4,7 @@ export const SONG = {
   file: 'party.mp3',
   bpm: 106,
   downbeat: 0.5145, // seconds from the start of the file to the first beat of the part to play
-  beats: 48,        // how long that part is before it loops: 12 bars of 4
+  beats: 32,        // how long that part is before it loops: the tune comes round every 8 bars; after 10 the file fades out
   // This part is in D sharp minor (F sharp major). Bar 1 stands on A sharp, bar 2 lands on D sharp.
   root: 'A#1',                                                              // bass note under the first beat
   lean: ['A#4', 'F5', 'C#5', 'G#4 F5', '', 'A#4', 'C#5', 'G#5', '', 'F5'],  // bells before the kiss: never the home note, D sharp

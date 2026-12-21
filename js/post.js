@@ -13,7 +13,7 @@ THREE.ShaderChunk.opaque_fragment += '\ngl_FragColor.rgb = min(gl_FragColor.rgb,
 // blur, and laid back over the sharp picture wherever the picture is out of focus or something blurred hangs in front of it.
 class Dof extends Pass {
   constructor(camera, low) {
-    super(); this.taps = low ? 30 : 52; this.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false }); this.R = 14; const vertexShader = 'varying vec2 u; void main(){ u=uv; gl_Position=vec4(position.xy,0.,1.); }';
+    super(); this.taps = low ? 30 : 42; this.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false }); this.R = 14; const vertexShader = 'varying vec2 u; void main(){ u=uv; gl_Position=vec4(position.xy,0.,1.); }';
     const u = this.u = { tDiffuse: { value: null }, tZ: { value: null }, tB: { value: this.rt.texture }, uPx: { value: new THREE.Vector2(1, 1) }, uFocus: { value: 6 }, uAp: { value: 0 }, uMax: { value: 14 }, uStep: { value: 1.5 }, uNear: { value: camera.near }, uFar: { value: camera.far } };
     const LENS = `uniform sampler2D tDiffuse,tZ,tB; uniform vec2 uPx; uniform float uFocus,uAp,uMax,uStep,uNear,uFar; varying vec2 u;
       float dist(vec2 p){ float d=texture2D(tZ,p).r; return uNear*uFar/(uFar-d*(uFar-uNear)); }

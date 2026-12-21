@@ -72,7 +72,7 @@ function title() {
   show('title'); const s = { x: -16.35, z: 18.9, h: Math.PI + 0.62, vx: 0, vz: 0 }; D = null; title.pose = s; bodies[0].place(s, 0);
 }
 async function begin() { // start() must run inside the tap itself, or iPhones stay silent; the show never waits long for it
-  const up = audio.start().catch(() => {}); await Promise.race([up, new Promise(r => setTimeout(r, 1500))]); audio.ignition?.(); if (G.recv) playFilm(); else drive(); }
+  const up = audio.start().catch(() => {}); await Promise.race([up, new Promise(r => setTimeout(r, 1500))]); if (!G.recv) audio.ignition(); if (G.recv) playFilm(); else drive(); }
 
 function drive() { hush(); reset(); go('drive'); bars(false); cars[1].group.visible = false; cars[0].group.visible = true; dusk = 0; light(0, true); D = new Drive(CLEFT[0] - 0.3, CLEFT[1], Math.PI); D.who = 0; if (touch) D.calm = 0.86; guide = new Guide(-1); guide.stamp(tracks); cam.fresh = false; audio.playMusic(0); audio.setParty(0, 0.75); show('hud'); $('park').hidden = true; $('park').textContent = 'Park here'; say(touch ? '[Hold anywhere to drive. Slide your thumb to steer.]' : '[Hold the up arrow to drive. Left and right to steer.]', 6); }
 function sign() {
@@ -96,12 +96,12 @@ function toMeet() {
   else { let a = Math.atan2(-g.x, -g.z); if (Math.hypot(g.x, g.z) < 12) a = 0.2; const x = Math.sin(a) * 41, z = Math.cos(a) * 41; D = new Drive(x, z, Math.atan2(g.x - x, g.z - z) + 0.35); }
   if (touch) D.calm = 0.86; D.who = 1; cars[1].group.visible = true; bodies[1].lights = 1; cam.fresh = false; meet = { g, t: 0, flash: 2.2, heart }; audio.setParty(0.1, 0.8);
   if (G.reply) { D = null; guide = null; meet.replay = 0; go('meetfilm'); bars(true); film = { P: G.b, shots: planFilm(G.b, 4), i: -1, drawn: 0, D: (G.b.length - 1) / HZ, second: true, t0: performance.now() }; audio.setParty(1, 1); return; }
-  show('hud'); $('park').hidden = true; say(heart ? `[${G.from || 'They'} drew half. The other half is yours.]` : `[${G.from ? G.from + ' flashes' : 'Someone flashes'} the headlights. Go to them.]`, 7); audio.horn();
+  audio.ignition(); show('hud'); $('park').hidden = true; say(heart ? `[${G.from || 'They'} drew half. The other half is yours.]` : `[${G.from ? G.from + ' flashes' : 'Someone flashes'} the headlights. Go to them.]`, 7); audio.horn();
 }
 function approach(o) { // the last metres drive themselves: round to the front, then nose to nose
   hush(); bars(true); const g = meet.g, f = V(Math.sin(g.h), 0, Math.cos(g.h)), N = Math.abs(cars[0].anchors.nose.z) + Math.abs(cars[1].anchors.nose.z), T = V(g.x, 0, g.z).addScaledVector(f, N - 0.05), p = V(o.x, 0, o.z), rel = p.clone().sub(V(g.x, 0, g.z)), n = V(-f.z, 0, f.x), side = Math.sign(rel.dot(n)) || 1, pts = [p, p.clone().add(V(o.vx, 0, o.vz).multiplyScalar(0.35))];
   if (meet.heart && rel.dot(f) > 2) pts.push(T.clone().addScaledVector(p.clone().sub(T).normalize(), 2.4)); else if (rel.dot(f) < 7) { if (rel.dot(f) < -2) pts.push(V(g.x, 0, g.z).addScaledVector(n, side * 6.5)); pts.push(V(g.x, 0, g.z).addScaledVector(n, side * 6.2).addScaledVector(f, 7.5)); pts.push(T.clone().addScaledVector(f, 8.5).addScaledVector(n, side * 2.6)); }
-  if (pts.length !== 3 || !meet.heart) pts.push(T.clone().addScaledVector(f, 4.2), T.clone().addScaledVector(f, 2)); pts.push(T); const c = new THREE.CatmullRomCurve3(pts, false, 'centripetal'); meet.c = c; meet.L = c.getLength(); meet.s = 0; meet.v = Math.max(5, Math.min(12, Math.hypot(o.vx, o.vz))); meet.h = o.h; meet.f = f; meet.k = T.clone().addScaledVector(f, -cars[1].anchors.nose.z); meet.T = T; go('approach');
+  if (pts.length !== 3 || !meet.heart) pts.push(T.clone().addScaledVector(f, 4.2), T.clone().addScaledVector(f, 2)); pts.push(T); const c = new THREE.CatmullRomCurve3(pts, false, 'centripetal'); meet.c = c; meet.L = c.getLength(); meet.s = 0; meet.v = Math.max(5, Math.min(12, Math.hypot(o.vx, o.vz))); meet.h = meet.h0 = o.h; meet.f = f; meet.k = T.clone().addScaledVector(f, -cars[1].anchors.nose.z); meet.T = T; go('approach');
   const s1 = n.clone(), sun = V(U.uKey.value.x, 0, U.uKey.value.z).normalize(); meet.view = s1.dot(sun) > 0 ? s1.negate() : s1; guide = null; meet.shot = -1; meet.near = 0; if (audio.approach) audio.approach(); else audio.setParty(0.45, 0.85);
 }
 function touching() { // the last of the sun was between them. They touch, and it is gone.
@@ -154,7 +154,7 @@ function filmStep(dt, i) {
   const F = film, beat = audio.musicBeat(), T = beat > 0 && !F.wall ? (F.b0 === undefined ? (F.b0 = beat, 0) : (beat - F.b0) * BAR / 4) : (performance.now() - F.t0) / 1000, n = Math.floor(T / BAR), k = T / BAR - n;
   if (n >= F.shots.length) return true; const s = F.shots[n]; if (n !== F.i) { F.i = n; setShot(s, F.P, U.uSun.value); if (s.t0 > F.drawn) { drawAll(F.P, i, F.drawn, s.t0); F.drawn = s.t0; } spray.clear(); post.grade.uFlash.value = 0.5; audio.cut?.(); }
   const t = Math.min(F.D, s.t0 + k * BAR * RATE); poseAt(F.P, t, o); if (t >= F.D - 0.02) o.vx = o.vz = 0; bodies[i].place(o, dt, 1); bodies[i].brake = t > F.D - 1.4 ? 1 : 0; if (t > F.drawn) { drawAll(F.P, i, F.drawn, t); F.drawn = t; } spray.from(o, dt, 1); live[i] = { ...o };
-  const [p, q, f] = aim(s, k, o, camera.aspect < 1); cam.fresh = false; shot(p, q, f); cam.ap = OPEN[s.type]; cam.fp = V(o.x, 0.6, o.z); if (!F.second) dusk = lerp(0.10, 0.40, T / (F.shots.length * BAR)); const sp = Math.hypot(o.vx, o.vz); audio.setEngine({ on: true, rpm: cl(0.25 + sp / 26 + Math.abs(Math.sin(bodies[i].slip)) * 0.25, 0, 1), load: 0.8 }); audio.setSlide(cl(Math.abs(Math.sin(bodies[i].slip)) * sp / 12, 0, 1)); return false;
+  const [p, q, f] = aim(s, k, o, camera.aspect < 1); cam.fresh = false; shot(p, q, f); cam.ap = OPEN[s.type]; cam.fp = V(o.x, 0.6, o.z); if (!F.second) dusk = lerp(0.10, 0.40, T / (F.shots.length * BAR)); const sp = Math.hypot(o.vx, o.vz); Object.assign(F.m ||= { gear: 2, rpm: 0.4, load: 0.8 }, { speed: sp, slip: bodies[i].slip }); Drive.prototype.motor.call(F.m, dt, t < F.D - 1.4 ? 1 : 0); audio.setEngine({ on: true, rpm: F.m.rpm, load: F.m.load }); audio.setSlide(cl(Math.abs(Math.sin(bodies[i].slip)) * sp / 12, 0, 1)); return false;
 }
 function frame(now) {
   if (stopped) return; requestAnimationFrame(frame); const real = Math.min(0.1, (now - last) / 1000); last = now; const dt = Math.min(real, 0.05); tick(dt); quality(real);
@@ -174,7 +174,7 @@ function tick(dt) {
   else if (S === 'film') { if (filmStep(dt, 0)) { drawAll(film.P, 0, film.drawn, film.D); if (film.preview) { G.preview = true; toMeet(); } else toMeet(); } }
   else if (S === 'meetfilm') { live[0] = meet.g; bodies[0].place(meet.g, dt); dusk = Math.min(0.52, dusk + dt / 90); if (filmStep(dt, 1)) { drawAll(film.P, 1, film.drawn, film.D); const P = film.P, e = poseAt(P, film.D - 0.01, {}); meet.rec = P; film = null; approach(e); } }
   else if (S === 'approach') {
-    const M = meet, left = M.L - M.s, v = Math.min(M.v, 0.20 + left * 0.82, 9); M.v += (9 - M.v) * ease(1, dt); M.s = Math.min(M.L, M.s + v * dt); const u = M.s / M.L, p = M.c.getPointAt(u), q = M.c.getTangentAt(Math.min(0.9999, u)), h = Math.atan2(q.x, q.z), hh = left < (M.heart ? 5.5 : 2.2) ? Math.atan2(-M.f.x, -M.f.z) : h; M.h += wrap(hh - M.h) * ease(M.heart ? 2.6 : left < 4 ? 7 : 4.5, dt);
+    const M = meet, left = M.L - M.s, v = Math.min(M.v, 0.20 + left * 0.82, 9); M.v += (9 - M.v) * ease(1, dt); M.s = Math.min(M.L, M.s + v * dt); const u = M.s / M.L, p = M.c.getPointAt(u), q = M.c.getTangentAt(Math.min(0.9999, u)), h = Math.atan2(q.x, q.z), hh = left < 2.2 ? Math.atan2(-M.f.x, -M.f.z) : h; if (M.heart) M.h = M.h0 + wrap(Math.atan2(-M.f.x, -M.f.z) - M.h0) * sm(u * 1.15); else M.h += wrap(hh - M.h) * ease(left < 4 ? 7 : 4.5, dt); // on the heart it slides in on one clean arc
     const c = { x: p.x, z: p.z, h: M.h, vx: q.x * v, vz: q.z * v }; bodies[1].brake = left < 5 ? 0.6 : 0; bodies[1].place(c, dt, 0.4); stamps[1].to(c.x, c.z, c.h); live[1] = c; live[0] = M.g; bodies[0].place(M.g, dt); spray.from(c, dt, 0.4); bodies[1].lights = sm((left - 0.10) / 2.6) * 0.9; bodies[0].lights = sm((left - 0.35) / 2.2) * 0.8; beam = Math.min(beam, sm((left - 1) / 5)); dusk += (0.5 - dusk) * ease(0.9, dt); // the headlights close like eyes
     audio.setEngine({ on: true, rpm: cl(0.06 + v / 22, 0, 1), load: 0.2 }); audio.setSlide(cl(v / 40, 0, 1)); kissCam(dt, left); if (left < 0.012 || u >= 0.9999) { M.car = c; touching(); }
   }
@@ -203,7 +203,7 @@ function kissCam(dt, left) {
 function sprig() { const g = robin.group, on = S === 'kiss', [bird, hang] = g.children; g.visible = on; if (!on) return; robin.update(time * 0.6, { flap: 0 }); bird.visible = hang.children[0].visible = false; hang.position.set(0, 0, 0); hang.children[1].position.set(0, 0, 0); robin.uniforms.uGlow.value = 0.12;
   const z = 0.95, th = Math.tan(camera.fov * Math.PI / 360) * z, bar = full ? 1 : camera.aspect < 1 ? 0.82 : Math.min(1, camera.aspect / 2.2), out = sm((st - BAR * 2 + 0.7) / 0.7); g.position.set(-th * 0.16, th * bar + 0.172 + 0.12 * Math.exp(-st * 2.4) + out * 0.3, -z).applyMatrix4(camera.matrixWorld); g.quaternion.copy(camera.quaternion); }
 // Sharpness follows the machine: start from a pixel budget, step down if frames are late, and try once more when there is room.
-const budget = () => Math.min(devicePixelRatio || 1, low ? 2.25 : 2, Math.sqrt((low ? 1.5e6 : 3.5e6) / (innerWidth * innerHeight)));
+const budget = () => Math.min(devicePixelRatio || 1, low ? 2.25 : 2, Math.sqrt((low ? 1.5e6 : 3.0e6) / (innerWidth * innerHeight)));
 let mean = 1 / 60, held = 0, tried = null, enough = 0, ups = 2;
 function quality(real) { // a step down that buys no speed is undone: some phones cap themselves at 30
   if (time < 2 || real >= 0.1) return; mean += (real - mean) * 0.05; held += real; if (held < 1.5) return;

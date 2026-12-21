@@ -378,7 +378,8 @@ export function prepareSounds(ms = Infinity) {
 function buildEngine(ctx, loops, out, hunting) {
   const gain = (v = 0) => { const n = ctx.createGain(); n.gain.value = v; return n; };
   const signal = (v) => { const n = ctx.createConstantSource(); n.offset.value = v; return n; };
-  const revs = signal(IDLE / REDLINE), flare = signal(0), sum = gain(1), hunt = gain(0.003), stems = gain(1), split = ctx.createChannelSplitter(3), sources = [revs, flare];
+  const revs = signal(IDLE / REDLINE), flare = signal(0), sum = ctx.createWaveShaper(), hunt = gain(0.003), stems = gain(1), split = ctx.createChannelSplitter(3), sources = [revs, flare];
+  sum.curve = new Float32Array([-1, 0, 1]);      // the rev limiter: nothing takes it past 9000
   revs.connect(sum);
   flare.connect(sum);
   hunting.connect(hunt).connect(sum);
@@ -626,6 +627,8 @@ export function buildGraph(ctx, music = null) {
     running = !!on;
     if (!on) endOther(0.25);
     // Gearshifts and lift-off are read from how the revs and the throttle move.
+    // A step that no engine can make in one frame is a cut in the film.
+    if (seen && Math.abs(r - seen.r) > 0.2) { seen = null; hot = -1; }
     if (seen && on && story === 'drive' && t > seen.t) {
       const speed = (r - seen.r) / Math.max(0.008, t - seen.t);
       if (t > quiet && l > 0.45 && speed < -1.6) { shift(t, true, r - speed * 0.02); quiet = t + 0.25; }
@@ -664,7 +667,11 @@ export function buildGraph(ctx, music = null) {
   // A cut in the film: a breath of air, and the engine leans in for a tenth of a second.
   let cuts = 0;
   function cut() {
-    const t = now(), air = ctx.createBufferSource(), f = filter('bandpass', 1500, 0.7), e = gain(0), p = pan((cuts++ & 1 ? 1 : -1) * 0.35);
+    const t = now(), pushed = t >= quiet;
+    seen = null;                                 // the next shot has revs of its own: that is no gearshift
+    hot = -1;
+    quiet = Math.max(quiet, t + 0.15);
+    const air = ctx.createBufferSource(), f = filter('bandpass', 1500, 0.7), e = gain(0), p = pan((cuts++ & 1 ? 1 : -1) * 0.35);
     air.buffer = white;
     air.connect(f).connect(e).connect(p).connect(bus);
     f.frequency.setValueAtTime(2300, t);
@@ -676,7 +683,7 @@ export function buildGraph(ctx, music = null) {
     if (!running) return;
     move(push.gain, 2.4, 0.012);
     push.gain.setTargetAtTime(1, t + 0.09, 0.07);
-    if (t < quiet) return;
+    if (!pushed) return;
     move(engine.flare, 0.035, 0.015);
     engine.flare.setTargetAtTime(0, t + 0.08, 0.05);
   }
