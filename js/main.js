@@ -47,7 +47,7 @@ const bars = on => document.body.classList.toggle('wide', on);
 
 // ---------- state
 let S = 'title', st = 0, dusk = 0, cover = 0, muted = false; const G = { a: null, b: null, to: '', from: '', note: '', day: dayNow(), recv: false, reply: false };
-const HOLD = BAR * 0.6; let guide = null, dim = 1; // the light that is left after the touch, before the forest answers
+const HOLD = BAR * 0.6; let guide = null, dim = 1, full = false; /* full: a film with no black bars */ // the light that is left after the touch, before the forest answers
 let D = null, cam = { ap: 0, fp: null,  p: V(0, 2, 40), t: V(0, 1, 30), f: 40, r: 0 }, above = false, film = null, meet = null, wantAbove = false, startAt = 0;
 const go = s => { S = s; st = 0; $('thumb').classList.remove('on'); }, link = readHash(location.hash);
 if (link) { Object.assign(G, link, { recv: true, reply: !!link.b }); cover = snowedOver(link.day) ? 1 : 0; }
@@ -76,7 +76,7 @@ function aerial(sets) { // frame everything that was drawn
   const b = new THREE.Box2(); for (const P of sets) for (const p of P) b.expandByPoint(new THREE.Vector2(p[0], p[1])); const c = b.getCenter(new THREE.Vector2()), s = b.getSize(new THREE.Vector2()); aerial.c = c; aerial.s = s;
 }
 function aerialCam() { // wide: the drawing on the right, the words on the left. Tall: the drawing above, the words below
-  const a = camera.aspect, f = 32, th = Math.tan(f * Math.PI / 360), clean = aerial.up === 0, tall = a < 1.25, barH = clean ? 0 : a < 1 ? 0.09 : Math.max(0, (1 - a / 2.2) / 2), top = barH + 0.06, bot = clean ? 0.07 : tall ? 0.38 : barH + 0.07, part = clean || tall ? 1 : 0.56, H = Math.max((aerial.s.y + 6) / (1 - top - bot) / 2 / th, (aerial.s.x + 8) / 2 / (th * a * part), 30) * 1.03, off = (bot - top) * H * th, sx = (1 - part) * H * th * a * 0.86;
+  const a = camera.aspect, f = 32, th = Math.tan(f * Math.PI / 360), clean = aerial.up === 0, tall = a < 1.25, barH = clean || full ? 0 : a < 1 ? 0.09 : Math.max(0, (1 - a / 2.2) / 2), top = barH + 0.06, bot = clean ? 0.07 : tall ? 0.38 : barH + 0.07, part = clean || tall ? 1 : 0.56, H = Math.max((aerial.s.y + 6) / (1 - top - bot) / 2 / th, (aerial.s.x + 8) / 2 / (th * a * part), 30) * 1.03, off = (bot - top) * H * th, sx = (1 - part) * H * th * a * 0.86;
   return [V(aerial.c.x - sx, H, aerial.c.y + off + H * 0.12), V(aerial.c.x - sx, 0, aerial.c.y + off), f]; }
 
 function playFilm(preview) {
@@ -193,7 +193,7 @@ function kissCam(dt, left) {
 }
 // The mistletoe is where it should be: just over your own head, close to the lens and out of focus.
 function sprig() { const g = robin.group, on = S === 'kiss', [bird, hang] = g.children; g.visible = on; if (!on) return; robin.update(time * 0.6, { flap: 0 }); bird.visible = hang.children[0].visible = false; hang.position.set(0, 0, 0); hang.children[1].position.set(0, 0, 0); robin.uniforms.uGlow.value = 0.12;
-  const z = 0.95, th = Math.tan(camera.fov * Math.PI / 360) * z, bar = camera.aspect < 1 ? 0.82 : Math.min(1, camera.aspect / 2.2), out = sm((st - BAR * 2 + 0.7) / 0.7); g.position.set(-th * 0.16, th * bar + 0.15 + 0.12 * Math.exp(-st * 2.4) + out * 0.3, -z).applyMatrix4(camera.matrixWorld); g.quaternion.copy(camera.quaternion); }
+  const z = 0.95, th = Math.tan(camera.fov * Math.PI / 360) * z, bar = full ? 1 : camera.aspect < 1 ? 0.82 : Math.min(1, camera.aspect / 2.2), out = sm((st - BAR * 2 + 0.7) / 0.7); g.position.set(-th * 0.16, th * bar + 0.15 + 0.12 * Math.exp(-st * 2.4) + out * 0.3, -z).applyMatrix4(camera.matrixWorld); g.quaternion.copy(camera.quaternion); }
 // Sharpness follows the machine: start from a pixel budget, step down if frames are late, and try once more when there is room.
 const budget = () => Math.min(devicePixelRatio || 1, low ? 2.25 : 2, Math.sqrt((low ? 1.5e6 : 3.5e6) / (innerWidth * innerHeight)));
 let mean = 1 / 60, held = 0, tried = null, enough = 0, ups = 2;
@@ -223,7 +223,7 @@ async function savePicture(b) { // the browsers inside X, Instagram and TikTok b
 $('shut').onclick = () => { $('pic').hidden = true; URL.revokeObjectURL($('shot').src); };
 $('save').onclick = async e => { if (!$('names').hidden) names(); const W = 2000, H = 1250, keep = [camera.aspect]; $('save').disabled = true; renderer.setSize(W, H, false); camera.aspect = W / H; post.size(W, H, 1); mirror.size(W * 1, H * 1); aerial.up = 0; const [p, t, f] = aerialCam(); cam.fresh = false; shot(p, t, f); post.grade.uFade.value = 0; tick(0); const k = document.createElement('canvas'); k.width = W; k.height = H; const x = k.getContext('2d'); x.drawImage(canvas, 0, 0); x.fillStyle = '#fff2d8'; x.font = '500 34px Jost, Futura, sans-serif'; const line = S === 'finale' && G.from && G.to ? `${G.from} and ${G.to}` : G.to ? `For ${G.to}${G.from ? `, from ${G.from}` : ''}` : G.from ? `From ${G.from}` : 'Last light'; x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowBlur = 14; x.fillText(line, 70, H - 70); aerial.up = undefined; size(); k.toBlob(b => { $('save').disabled = false; savePicture(b); }, 'image/jpeg', 0.93); };
 document.addEventListener('visibilitychange', () => document.hidden ? audio.suspend() : audio.resume()); addEventListener('hashchange', () => { const l = readHash(location.hash); if (l) location.reload(); });
-if (/^(localhost|127\.)/.test(location.hostname)) globalThis.ll = { renderer, scene, camera, post, mirror, tracks, LU, cars, bodies, set pr(v) { pr = v; size(); enough = 1e9; ups = 0; }, G, get S() { return S; }, get D() { return D; }, get meet() { return meet; }, tick, keys, begin, drive, sign, playFilm, toMeet, info: renderer.info, cam, audio, get film() { return film; }, get pr() { return pr; }, setAbove: v => { above = v; }, auto(sec, fn) { for (let t = 0; t < sec; t += 1 / 60) { fn(t); tick(1 / 60); } }, sim(sec, fn) { // drive without drawing frames
+if (/^(localhost|127\.)/.test(location.hostname)) globalThis.ll = { renderer, scene, camera, post, mirror, tracks, LU, cars, bodies, set pr(v) { pr = v; size(); enough = 1e9; ups = 0; }, G, get S() { return S; }, get D() { return D; }, get meet() { return meet; }, tick, keys, begin, drive, sign, playFilm, toMeet, info: renderer.info, cam, audio, get film() { return film; }, get pr() { return pr; }, setAbove: v => { above = v; }, set full(v) { full = v; }, auto(sec, fn) { for (let t = 0; t < sec; t += 1 / 60) { fn(t); tick(1 / 60); } }, sim(sec, fn) { // drive without drawing frames
   for (let t = 0; t < sec; t += 1 / 60) { D.step(1 / 60, fn(t)); stamps[D.who].to(D.x, D.z, D.h); } tracks.flush(); dusk = cl(D.t / MAX_S, 0, 1); }, set dusk(v) { dusk = v; } };
 light(0.42, true); title();
 // get every material ready, the hidden ones too, so nothing stutters later; the sunset poster is on screen meanwhile

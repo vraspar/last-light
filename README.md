@@ -1,9 +1,11 @@
 # Last light
 
-Draw on a frozen lake with a GT3 RS before the light goes, then send it to someone.
+Draw half a heart on a frozen lake with a GT3 RS, before the light goes. Send it to the one who can finish it.
+
+The person who opens it sees the drive cut to the music, then draws the other half with a second car. The cars meet at the tip.
+Any other drawing works too. Names and a line of your own are optional.
 
 The drive is stored as poses, five a second, inside the link itself. There is no server and nothing is saved.
-The person who opens it sees the drive cut to the music, then drives a second car out to meet the first.
 On 26 December the snow covers the tracks.
 
 ## Run it
@@ -14,8 +16,11 @@ No build step. Run `python3 dev/serve.py`, then open http://localhost:8791
 
 - `js/link.js` the drive format, the link, and when the snow comes back
 - `js/drive.js` the driving
+- `js/heart.js` the two halves of the heart, and the help that keeps a driver on the line
 - `js/lake.js` tyre tracks, snow and ice
 - `js/sky.js`, `js/world.js` the light, the mountains, the forest
+- `js/post.js` the lens: focus, glow, grain
+- `js/song.js` the one place to change the song. Give any new file in `audio/` a new name, because browsers keep the old one for a week
 - `js/film.js` picks the best slides and cuts them to the beat
 - `js/car.js`, `js/props.js`, `js/audio.js` the GT3 RS, the cabin and robin, the sound
 - `js/main.js` the story, the cameras and the buttons
