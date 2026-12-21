@@ -121,7 +121,7 @@ export function createLake(tracks, windows) {
         vec3 upc=mix(skyBase(vec3(0.,1.,0.)),skyBase(normalize(vec3(-uSun.x,.45,-uSun.z))),.45)*1.55+vec3(.012,.024,.05)*(1.-uT*.8);
         vec3 snow=vec3(.80,.85,.95)*(upc*(.50+.50*N.y)*ao+uKeyCol*(dif*1.05+wrap)*sh);
         float fw=pow(clamp(dot(-V,uKey),0.,1.),5.); snow+=uKeyCol*vec3(1.,.72,.5)*fw*.075*sh*(.4+.6*dif*4.);
-        if(dist<26.){ vec2 g=p*38.; vec2 id=floor(g); float s=h21(id); vec3 gn=normalize(vec3(h21(id+3.)-.5,.55,h21(id+9.)-.5)); float gl=pow(max(dot(reflect(-V,gn),uKey),0.),90.)*step(.86,s)*smoothstep(.5,.1,length(fract(g)-.5)); snow+=uKeyCol*gl*5.*sh*smoothstep(26.,5.,dist); }
+        if(dist<26.&&uSweep.w<.99){ vec2 g=p*38.; vec2 id=floor(g); float s=h21(id); vec3 gn=normalize(vec3(h21(id+3.)-.5,.55,h21(id+9.)-.5)); float gl=pow(max(dot(reflect(-V,gn),uKey),0.),90.)*step(.86,s)*smoothstep(.5,.1,length(fract(g)-.5)); snow+=uKeyCol*gl*5.*(1.-uSweep.w)*sh*smoothstep(26.,5.,dist); }
         // ----- ice
         vec3 col=snow;
         if(ice>.003){

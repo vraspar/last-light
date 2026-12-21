@@ -12,6 +12,7 @@ import { createCabin, createRobin } from './props.js';
 import { createAudio } from './audio.js';
 
 import { Guide, isHalf, CLEFT, REST } from './heart.js';
+import { layout, svg, carve } from './letters.js';
 const $ = id => document.getElementById(id), lerp = THREE.MathUtils.lerp, cl = THREE.MathUtils.clamp, ease = (r, dt) => 1 - Math.exp(-r * dt), sm = x => { x = cl(x, 0, 1); return x * x * (3 - 2 * x); }, V = (x, y, z) => new THREE.Vector3(x, y, z);
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), touch = matchMedia('(pointer:coarse)').matches, low = touch || (navigator.deviceMemory && navigator.deviceMemory < 4);
 const GREEN = '#4fbf26', RED = '#c8102e';
@@ -43,6 +44,13 @@ function light(t, force) {
 // ---------- words
 let subT = 0; const say = (s, hold = 5) => { const e = $('sub'); if (s === e.dataset.s) return; e.dataset.s = s || ''; e.classList.remove('on'); clearTimeout(say.k); say.k = setTimeout(() => { e.textContent = s || ''; if (s) e.classList.add('on'); }, s ? 220 : 0); subT = hold; };
 const show = (id, on = true) => { $(id).hidden = !on; if (on) { $(id).classList.remove('in'); void $(id).offsetWidth; $(id).classList.add('in'); } };
+// Headings are driven, not typed. A name the letters don't cover falls back to plain type.
+const heads = new Map(); function head(id, s, draw = true) { const e = $(id), L = layout(s); heads.set(id, s); if (!s || !L.ok) { e.textContent = s; return; }
+  const tall = innerWidth < innerHeight, room = Math.min(innerWidth - 2 * Math.max(innerWidth * 0.06, 24), tall ? 1e4 : id === 't1' ? 560 : Math.min(innerWidth * 0.36, 640)), fit = room / (L.width + 0.35), size = cl(fit, tall ? 38 : 44, tall ? 76 : 92); e.innerHTML = svg(s, { size, wrap: fit >= size ? undefined : room / size, weight: 1.22, draw, seconds: 1.9 }); }
+addEventListener('resize', () => heads.forEach((s, id) => head(id, s, false)));
+// Both names go inside the finished heart, the way they would on a tree.
+function carveNames() { const n = [G.from, G.to].filter(Boolean), L = n.map(layout); carveNames.done = false; if (!meet.heart || !n.length || L.some(l => !l.ok)) return; const S2 = n.map((s, i) => [s, L[i].width]).sort((a, b) => b[1] - a[1]), cap = Math.min(6.2, ...S2.map((s, i) => (i ? 24 : 37) / s[1])), z = n.length > 1 ? [-5.4, 4.4] : [-1.5]; // the longer one on top, where the heart is wide
+  S2.forEach((s, i) => carve(tracks, s[0], { x: 0, z: z[i], cap, tyre: Math.max(0.2, cap * 0.064), track: Math.max(0.38, cap * 0.124) })); carveNames.done = true; }
 const bars = on => document.body.classList.toggle('wide', on);
 
 // ---------- state
@@ -59,8 +67,8 @@ const end = P => { const o = poseAt(P, 1e9, {}); o.vx = o.vz = o.vh = 0; return 
 
 function title() {
   hush(); reset(); go('title'); bars(true); cars[1].group.visible = false; cars[0].group.visible = true; dusk = 0.42; bodies[0].lights = 1;
-  const half = G.a && isHalf(G.a); if (G.recv) { $('t1').textContent = G.to ? `For ${G.to}` : 'For you'; $('t2').textContent = G.reply ? `${G.to || 'Someone'} drove out to meet you.` : cover ? `${G.from || 'Someone'} drew this for you. The snow has covered most of it.` : half ? `${G.from || 'Someone'} drew half a heart. The other half is yours.` : `${G.from || 'Someone'} drew this on the lake for you.`; if (G.reply) $('t1').textContent = `For ${G.from || 'you'}`; $('start').textContent = 'Watch'; }
-  else { $('t1').textContent = 'Last light'; $('t2').textContent = 'Draw half a heart on a frozen lake. Send it to the one who can finish it.'; $('start').textContent = 'Drive'; }
+  const half = G.a && isHalf(G.a), who = G.from || 'Someone'; if (G.recv) { head('t1', G.reply ? `For ${G.from || 'you'}` : G.to ? `For ${G.to}` : 'For you'); $('t2').textContent = G.reply ? `${G.to || 'Someone'} drove out to meet you.` : cover ? `${who} drew this for you. The snow has covered most of it.` : half ? `${who} drew half a heart. The other half is yours.` : `${who} drew this on the lake for you.`; $('start').textContent = 'Watch'; }
+  else { head('t1', 'Last light'); $('t2').textContent = 'Draw half a heart on a frozen lake. Send it to the one who can finish it.'; $('start').textContent = 'Drive'; }
   show('title'); const s = { x: -16.35, z: 18.9, h: Math.PI + 0.62, vx: 0, vz: 0 }; D = null; title.pose = s; bodies[0].place(s, 0);
 }
 async function begin() { // start() must run inside the tap itself, or iPhones stay silent; the show never waits long for it
@@ -76,7 +84,7 @@ function aerial(sets) { // frame everything that was drawn
   const b = new THREE.Box2(); for (const P of sets) for (const p of P) b.expandByPoint(new THREE.Vector2(p[0], p[1])); const c = b.getCenter(new THREE.Vector2()), s = b.getSize(new THREE.Vector2()); aerial.c = c; aerial.s = s;
 }
 function aerialCam() { // wide: the drawing on the right, the words on the left. Tall: the drawing above, the words below
-  const a = camera.aspect, f = 32, th = Math.tan(f * Math.PI / 360), clean = aerial.up === 0, tall = a < 1.25, barH = clean || full ? 0 : a < 1 ? 0.09 : Math.max(0, (1 - a / 2.2) / 2), top = barH + 0.06, bot = clean ? 0.07 : tall ? 0.38 : barH + 0.07, part = clean || tall ? 1 : 0.56, H = Math.max((aerial.s.y + 6) / (1 - top - bot) / 2 / th, (aerial.s.x + 8) / 2 / (th * a * part), 30) * 1.03, off = (bot - top) * H * th, sx = (1 - part) * H * th * a * 0.86;
+  const a = camera.aspect, f = 32, th = Math.tan(f * Math.PI / 360), clean = aerial.up === 0, tall = a < 1.25, barH = clean || full ? 0 : a < 1 ? 0.09 : Math.max(0, (1 - a / 2.2) / 2), top = barH + 0.06, bot = clean ? 0.07 : tall ? (S === 'finale' ? 0.47 : 0.40) : barH + 0.07, part = clean || tall ? 1 : 0.56, H = Math.max((aerial.s.y + 6) / (1 - top - bot) / 2 / th, (aerial.s.x + 8) / 2 / (th * a * part), 30) * 1.03, off = (bot - top) * H * th, sx = (1 - part) * H * th * a * 0.86;
   return [V(aerial.c.x - sx, H, aerial.c.y + off + H * 0.12), V(aerial.c.x - sx, 0, aerial.c.y + off), f]; }
 
 function playFilm(preview) {
@@ -97,10 +105,10 @@ function approach(o) { // the last metres drive themselves: round to the front, 
   const s1 = n.clone(), sun = V(U.uKey.value.x, 0, U.uKey.value.z).normalize(); meet.view = s1.dot(sun) > 0 ? s1.negate() : s1; guide = null; meet.shot = -1; meet.near = 0; if (audio.approach) audio.approach(); else audio.setParty(0.45, 0.85);
 }
 function touching() { // the last of the sun was between them. They touch, and it is gone.
-  go('touch'); meet.done = false; if (audio.touch) { audio.touch(); audio.drop(HOLD); } else audio.setParty(0, 0.1); }
+  go('touch'); meet.done = false; carveNames(); if (audio.touch) { audio.touch(); audio.drop(HOLD); } else audio.setParty(0, 0.1); }
 function kiss() { go('kiss'); if (!audio.drop) audio.kiss(); audio.setParty(1, 1); audio.setEngine({ on: true, rpm: 0.02, load: 0 }); GLOW.uKiss.value.set(meet.k.x, meet.k.z); GLOW.uGlow.value = 6; }
 function finale() { if (meet.done) return; meet.done = true; aerial([G.a, G.b || meet.rec]); aerial.up = 0.12; go('finale'); audio.setEngine({ on: false, rpm: 0, load: 0 });
-  setTimeout(() => { if (S !== 'finale') return; $('names').hidden = true; $('e1').hidden = false; $('e1').textContent = G.from && G.to ? `${G.from} and ${G.to}` : G.from ? `From ${G.from}` : G.to ? `For ${G.to}` : G.note || 'Found you'; $('e2').textContent = G.from || G.to ? G.note : ''; endButtons(film0() ? ['back', 'save', 'again'] : G.reply ? ['again', 'save', 'replay'] : ['reply', 'save', 'own']); show('end'); }, 3200); }
+  setTimeout(() => { if (S !== 'finale') return; $('names').hidden = true; $('e1').hidden = false; const c = carveNames.done; head('e1', c ? 'Found you' : G.from && G.to ? `${G.from} and ${G.to}` : G.from ? `From ${G.from}` : G.to ? `For ${G.to}` : 'Found you'); $('e2').textContent = G.note; endButtons(film0() ? ['back', 'save', 'again'] : G.reply ? ['again', 'save', 'replay'] : ['reply', 'save', 'own']); show('end'); }, 3200); }
 const film0 = () => !G.recv;
 
 // ---------- input
@@ -193,7 +201,7 @@ function kissCam(dt, left) {
 }
 // The mistletoe is where it should be: just over your own head, close to the lens and out of focus.
 function sprig() { const g = robin.group, on = S === 'kiss', [bird, hang] = g.children; g.visible = on; if (!on) return; robin.update(time * 0.6, { flap: 0 }); bird.visible = hang.children[0].visible = false; hang.position.set(0, 0, 0); hang.children[1].position.set(0, 0, 0); robin.uniforms.uGlow.value = 0.12;
-  const z = 0.95, th = Math.tan(camera.fov * Math.PI / 360) * z, bar = full ? 1 : camera.aspect < 1 ? 0.82 : Math.min(1, camera.aspect / 2.2), out = sm((st - BAR * 2 + 0.7) / 0.7); g.position.set(-th * 0.16, th * bar + 0.15 + 0.12 * Math.exp(-st * 2.4) + out * 0.3, -z).applyMatrix4(camera.matrixWorld); g.quaternion.copy(camera.quaternion); }
+  const z = 0.95, th = Math.tan(camera.fov * Math.PI / 360) * z, bar = full ? 1 : camera.aspect < 1 ? 0.82 : Math.min(1, camera.aspect / 2.2), out = sm((st - BAR * 2 + 0.7) / 0.7); g.position.set(-th * 0.16, th * bar + 0.172 + 0.12 * Math.exp(-st * 2.4) + out * 0.3, -z).applyMatrix4(camera.matrixWorld); g.quaternion.copy(camera.quaternion); }
 // Sharpness follows the machine: start from a pixel budget, step down if frames are late, and try once more when there is room.
 const budget = () => Math.min(devicePixelRatio || 1, low ? 2.25 : 2, Math.sqrt((low ? 1.5e6 : 3.5e6) / (innerWidth * innerHeight)));
 let mean = 1 / 60, held = 0, tried = null, enough = 0, ups = 2;
@@ -221,7 +229,10 @@ async function savePicture(b) { // the browsers inside X, Instagram and TikTok b
   const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'last-light.jpg'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 $('shut').onclick = () => { $('pic').hidden = true; URL.revokeObjectURL($('shot').src); };
-$('save').onclick = async e => { if (!$('names').hidden) names(); const W = 2000, H = 1250, keep = [camera.aspect]; $('save').disabled = true; renderer.setSize(W, H, false); camera.aspect = W / H; post.size(W, H, 1); mirror.size(W * 1, H * 1); aerial.up = 0; const [p, t, f] = aerialCam(); cam.fresh = false; shot(p, t, f); post.grade.uFade.value = 0; tick(0); const k = document.createElement('canvas'); k.width = W; k.height = H; const x = k.getContext('2d'); x.drawImage(canvas, 0, 0); x.fillStyle = '#fff2d8'; x.font = '500 34px Jost, Futura, sans-serif'; const line = S === 'finale' && G.from && G.to ? `${G.from} and ${G.to}` : G.to ? `For ${G.to}${G.from ? `, from ${G.from}` : ''}` : G.from ? `From ${G.from}` : 'Last light'; x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowBlur = 14; x.fillText(line, 70, H - 70); aerial.up = undefined; size(); k.toBlob(b => { $('save').disabled = false; savePicture(b); }, 'image/jpeg', 0.93); };
+$('save').onclick = async e => { if (!$('names').hidden) names(); const W = 2000, H = 1250, keep = [camera.aspect]; $('save').disabled = true; renderer.setSize(W, H, false); camera.aspect = W / H; post.size(W, H, 1); mirror.size(W * 1, H * 1); aerial.up = 0; const [p, t, f] = aerialCam(); cam.fresh = false; shot(p, t, f); post.grade.uFade.value = 0; tick(0); const k = document.createElement('canvas'); k.width = W; k.height = H; const x = k.getContext('2d'); x.drawImage(canvas, 0, 0); const inside = S === 'finale' && carveNames.done, line = inside ? '' : S === 'finale' && G.from && G.to ? `${G.from} and ${G.to}` : G.to ? `For ${G.to}${G.from ? ` from ${G.from}` : ''}` : G.from ? `From ${G.from}` : 'Last light'; x.shadowColor = 'rgba(0,0,0,.55)'; x.shadowBlur = 14; x.fillStyle = '#fff2d8';
+  if (line && layout(line).ok) { const i = new Image(); i.src = 'data:image/svg+xml,' + encodeURIComponent(svg(line, { size: 46, weight: 1.2 }).replaceAll('currentColor', '#fff2d8').replace('max-width:100%;height:auto', '')); try { await i.decode(); x.drawImage(i, 70, H - 70 - i.height * 0.77); } catch {} } else if (line) { x.font = '500 40px Jost, Futura, sans-serif'; x.fillText(line, 70, H - 70); }
+  if (G.note) { x.font = '400 30px Jost, Futura, sans-serif'; x.textAlign = 'right'; x.fillText(G.note, W - 70, H - 70); }
+  aerial.up = undefined; size(); k.toBlob(b => { $('save').disabled = false; savePicture(b); }, 'image/jpeg', 0.93); };
 document.addEventListener('visibilitychange', () => document.hidden ? audio.suspend() : audio.resume()); addEventListener('hashchange', () => { const l = readHash(location.hash); if (l) location.reload(); });
 if (/^(localhost|127\.)/.test(location.hostname)) globalThis.ll = { renderer, scene, camera, post, mirror, tracks, LU, cars, bodies, set pr(v) { pr = v; size(); enough = 1e9; ups = 0; }, G, get S() { return S; }, get D() { return D; }, get meet() { return meet; }, tick, keys, begin, drive, sign, playFilm, toMeet, info: renderer.info, cam, audio, get film() { return film; }, get pr() { return pr; }, setAbove: v => { above = v; }, set full(v) { full = v; }, auto(sec, fn) { for (let t = 0; t < sec; t += 1 / 60) { fn(t); tick(1 / 60); } }, sim(sec, fn) { // drive without drawing frames
   for (let t = 0; t < sec; t += 1 / 60) { D.step(1 / 60, fn(t)); stamps[D.who].to(D.x, D.z, D.h); } tracks.flush(); dusk = cl(D.t / MAX_S, 0, 1); }, set dusk(v) { dusk = v; } };

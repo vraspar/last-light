@@ -23,7 +23,7 @@ class Dof extends Pass {
         for(int i=0;i<70;i++){ if(r>uMax) break; vec2 q=u+vec2(cos(a),sin(a))*uPx*r; vec3 s=texture2D(tDiffuse,q).rgb; float z=dist(q), b=blur(z); if(z>z0) b=min(b,b0*2.); float m=smoothstep(r-.8,r+.8,b); sum+=mix(sum/n,s,m); near+=z<z0*.92?m:0.; n+=1.; a+=2.39996323; r+=uStep/r; }
         gl_FragColor=vec4(sum/n,clamp(near/n*2.6,0.,1.)); }` }));
     this.lay = new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: u, vertexShader, depthTest: false, depthWrite: false, fragmentShader: LENS + /* glsl */`
-      void main(){ vec3 c=texture2D(tDiffuse,u).rgb; vec4 b=texture2D(tB,u); gl_FragColor=vec4(mix(c,b.rgb,max(smoothstep(.7,2.6,blur(dist(u))),b.a)),1.); }` }));
+      void main(){ vec3 c=texture2D(tDiffuse,u).rgb; vec2 q=uPx*1.6; vec4 b=.25*(texture2D(tB,u+q)+texture2D(tB,u-q)+texture2D(tB,u+vec2(q.x,-q.y))+texture2D(tB,u+vec2(-q.x,q.y))); gl_FragColor=vec4(mix(c,b.rgb,max(smoothstep(.7,2.6,blur(dist(u))),b.a)),1.); }` }));
   }
   setSize(w, h) { this.rt.setSize(Math.ceil(w / 2), Math.ceil(h / 2)); this.R = Math.min(h, w * 1.25) * 0.0155; this.u.uPx.value.set(1 / w, 1 / h); }
   set(z, ap, wide) { const u = this.u, R = this.R * wide; u.uFocus.value = z; u.uAp.value = ap; u.uMax.value = R; u.uStep.value = R * R / (2 * this.taps); }
