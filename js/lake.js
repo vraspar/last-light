@@ -68,13 +68,13 @@ export class Stamper {
 }
 
 export function createLake(tracks, windows) {
-  const u = { ...U, ...GLOW, uTr: { value: tracks.rt.texture }, uTx: { value: 1 / tracks.rt.width }, uCover: { value: 0 }, uGuide: { value: 0 }, uMir: { value: null }, uMirM: { value: new THREE.Matrix4() }, uMirOn: { value: 0 }, uSweep: { value: new THREE.Vector4(0, 0, 0, 0) },
+  const u = { ...U, ...GLOW, uTr: { value: tracks.rt.texture }, uTx: { value: 1 / tracks.rt.width }, uCover: { value: 0 }, uGuide: { value: 0 }, uLit: { value: 0 }, uMir: { value: null }, uMirM: { value: new THREE.Matrix4() }, uMirOn: { value: 0 }, uSweep: { value: new THREE.Vector4(0, 0, 0, 0) },
     uCar: { value: [new THREE.Vector4(0, 0, 0, 0), new THREE.Vector4(0, 0, 0, 0)] }, uCarS: { value: [new THREE.Vector4(), new THREE.Vector4()] }, // S: on, brake, flash, -
     uWin: { value: windows.map(w => new THREE.Vector4(w.x, w.y, w.w, w.h)) }, uWinZ: { value: windows[0]?.z ?? -72 }, uParty: { value: 0 }, uCabin: { value: new THREE.Vector3(-25, 0, -74) } };
   const NW = Math.max(1, windows.length); if (!windows.length) u.uWin.value = [new THREE.Vector4()];
   const mat = new THREE.ShaderMaterial({ uniforms: u, vertexShader: 'varying vec3 w; void main(){ w=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }',
     fragmentShader: SKY_GLSL + /* glsl */`
-      varying vec3 w; uniform sampler2D uTr; uniform sampler2D uMir; uniform mat4 uMirM; uniform float uMirOn; uniform vec4 uSweep; /* where the wind has cleared the ice: centre, angle, how much */ uniform float uTx,uCover,uGuide,uGlow,uWinZ,uParty; uniform vec2 uKiss; uniform vec4 uCar[2]; uniform vec4 uCarS[2]; uniform vec4 uWin[${NW}]; uniform vec3 uCabin;
+      varying vec3 w; uniform sampler2D uTr; uniform sampler2D uMir; uniform mat4 uMirM; uniform float uMirOn; uniform vec4 uSweep; /* where the wind has cleared the ice: centre, angle, how much */ uniform float uTx,uCover,uGuide,uLit,uGlow,uWinZ,uParty; uniform vec2 uKiss; uniform vec4 uCar[2]; uniform vec4 uCarS[2]; uniform vec4 uWin[${NW}]; uniform vec3 uCabin;
       vec4 tr(vec2 p){ vec4 t=texture2D(uTr,p/${2 * HALF}.+.5); t.r*=mix(1.,.10,uCover); t.g*=mix(1.,.45,uCover);
         if(uSweep.w>.001){ vec2 q=p-uSweep.xy; float s=sin(uSweep.z),c=cos(uSweep.z); q=vec2(q.x*c-q.y*s,q.x*s+q.y*c)/vec2(10.5,7.2); float r=length(q)+(vn(p*.55)-.5)*.34+(vn(p*2.1)-.5)*.12+(vn(p*8.)-.5)*.05; float k=uSweep.w*(1.-smoothstep(.78,1.0,r)); t.r=max(t.r,k*.97); t.g=max(t.g*(1.-k),uSweep.w*.35*smoothstep(.84,.98,r)*(1.-smoothstep(.98,1.12,r))); t.b*=1.-k; } return t; }
       float hgt(vec2 p){ vec4 t=tr(p); return t.g*.17*(1.-t.r)-t.r*.085; }
@@ -134,7 +134,7 @@ export function createLake(tracks, windows) {
           vec3 ic=body*ao+m*F*mix(1.,ao,.75); col=mix(snow,mix(ic,snow*.75,dust*.42),ice);
         }
         // ----- the half that is still to draw: a thread of the last light, lying on the snow
-        float gd=t.a*uGuide*(1.-ice); col=mix(col,vec3(.05,.075,.13)*(.35+upc*2.)+vec3(1.,.42,.10)*mix(.10,.75,uT)*(.8+.2*sin(uTime*2.2-length(p)*.35)),gd*.82);
+        float gd=t.a*uGuide*(1.-ice); col=mix(col,vec3(.05,.075,.13)*(.35+upc*2.)+vec3(1.,.42,.10)*max(mix(.10,.75,uT),uLit*1.9)*(.8+.2*sin(uTime*2.2-length(p)*.35)),gd*mix(.82,.96,uLit)); /* dark on bright snow for the first driver; lit like lamps for the second, when the snow has dimmed to the same tone */
         // ----- lamps
         float rough=mix(1.,.10,ice);
         for(int i=0;i<2;i++){ if(uCarS[i].x<.5) continue; float a=uCar[i].z; vec2 f=vec2(sin(a),cos(a)), rr=vec2(cos(a),-sin(a)); vec2 l=p-uCar[i].xy-f*2.05; float z=dot(l,f),x=dot(l,rr); float I=uCar[i].w*(1.+uCarS[i].z*2.2);

@@ -11,7 +11,7 @@ import { createCar } from './car.js';
 import { createCabin, createRobin } from './props.js';
 import { createAudio } from './audio.js';
 
-import { Guide, isHalf, tail, CLEFT, REST } from './heart.js';
+import { Guide, isHalf, tail, whole, CLEFT, REST } from './heart.js';
 import { layout, svg, carve } from './letters.js';
 const $ = id => document.getElementById(id), lerp = THREE.MathUtils.lerp, cl = THREE.MathUtils.clamp, ease = (r, dt) => 1 - Math.exp(-r * dt), sm = x => { x = cl(x, 0, 1); return x * x * (3 - 2 * x); }, V = (x, y, z) => new THREE.Vector3(x, y, z);
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), touch = matchMedia('(pointer:coarse)').matches, low = touch || (navigator.deviceMemory && navigator.deviceMemory < 4);
@@ -49,7 +49,7 @@ const heads = new Map(); function head(id, s, draw = true) { const e = $(id), L 
   const tall = innerWidth < innerHeight, room = Math.min(innerWidth - 2 * Math.max(innerWidth * 0.06, 24), tall ? 1e4 : id === 't1' ? 560 : Math.min(innerWidth * 0.36, 640)), fit = room / (L.width + 0.35), size = cl(fit, tall ? 38 : 44, tall ? 76 : 92); e.innerHTML = svg(s, { size, wrap: fit >= size ? undefined : room / size, weight: 1.22, draw, seconds: 1.9 }); }
 addEventListener('resize', () => heads.forEach((s, id) => head(id, s, false)));
 // Both names go inside the finished heart, the way they would on a tree.
-function carveNames() { const n = [G.from, G.to].filter(Boolean), L = n.map(layout); carveNames.done = false; if (!meet.heart || !n.length || L.some(l => !l.ok)) return; const S2 = n.map((s, i) => [s, L[i].width]).sort((a, b) => b[1] - a[1]), cap = Math.min(6.2, ...S2.map((s, i) => (i ? 24 : 37) / s[1])), z = n.length > 1 ? [-5.4, 4.4] : [-1.5]; // the longer one on top, where the heart is wide
+function carveNames() { const n = [G.from, G.to].filter(Boolean), L = n.map(layout); carveNames.done = false; if (!meet.heart || !n.length || L.some(l => !l.ok) || !whole(G.a, meet.rec)) return; const S2 = n.map((s, i) => [s, L[i].width]).sort((a, b) => b[1] - a[1]), cap = Math.min(6.2, ...S2.map((s, i) => (i ? 24 : 37) / s[1])), z = n.length > 1 ? [-5.4, 4.4] : [-1.5]; // the longer one on top, where the heart is wide
   S2.forEach((s, i) => carve(tracks, s[0], { x: 0, z: z[i], cap, tyre: Math.max(0.2, cap * 0.064), track: Math.max(0.38, cap * 0.124) })); carveNames.done = true; }
 const bars = on => document.body.classList.toggle('wide', on);
 
@@ -61,7 +61,7 @@ const go = s => { S = s; st = 0; $('thumb').classList.remove('on'); }, link = re
 if (link) { Object.assign(G, link, { recv: true, reply: !!link.b }); cover = snowedOver(link.day) ? 1 : 0; }
 
 function hush() { for (const id of ['title', 'hud', 'end']) $(id).hidden = true; say(''); }
-function reset(keep) { beam = 1; dim = 1; guide = null; LU.uGuide.value = 0; if (!keep) { tracks.clear(); stamps.forEach(s => s.lift()); } spray.clear(); GLOW.uGlow.value = -20; robin.group.visible = false; kissL.intensity = 0; meet = null; film = null; above = wantAbove = false; $('above').classList.remove('sel'); }
+function reset(keep) { beam = 1; dim = 1; guide = null; LU.uGuide.value = LU.uLit.value = 0; if (!keep) { tracks.clear(); stamps.forEach(s => s.lift()); } spray.clear(); GLOW.uGlow.value = -20; robin.group.visible = false; kissL.intensity = 0; meet = null; film = null; above = wantAbove = false; $('above').classList.remove('sel'); }
 function drawAll(P, i, t0 = 0, t1 = (P.length - 1) / HZ) { const o = {}; for (let t = t0; t <= t1 + 1e-6; t += 1 / 60) { poseAt(P, t, o); stamps[i].to(o.x, o.z, o.h); } tracks.flush(); }
 const end = P => { const o = poseAt(P, 1e9, {}); o.vx = o.vz = o.vh = 0; return o; };
 
@@ -74,17 +74,18 @@ function title() {
 async function begin() { // start() must run inside the tap itself, or iPhones stay silent; the show never waits long for it
   const up = audio.start().catch(() => {}); await Promise.race([up, new Promise(r => setTimeout(r, 1500))]); if (!G.recv) audio.ignition(); if (G.recv) playFilm(); else drive(); }
 
-function drive() { hush(); reset(); go('drive'); bars(false); cars[1].group.visible = false; cars[0].group.visible = true; dusk = 0; light(0, true); D = new Drive(CLEFT[0] - 0.3, CLEFT[1], Math.PI); D.who = 0; if (touch) D.calm = 0.86; guide = new Guide(-1); guide.stamp(tracks); cam.fresh = false; audio.playMusic(0); audio.setParty(0, 0.75); show('hud'); $('park').hidden = true; $('park').textContent = 'Park here'; say(touch ? '[Hold anywhere to drive. Slide your thumb to steer.]' : '[Hold the up arrow to drive. Left and right to steer.]', 6); }
+const HOW = touch => touch ? '[Hold anywhere to drive. Slide your thumb to steer.]' : '[Hold the up arrow to drive. Left and right to steer.]', THEN = 'They\u2019ll watch your drive, then come out to meet you.';
+function drive() { hush(); reset(); go('drive'); bars(false); cars[1].group.visible = false; cars[0].group.visible = true; dusk = 0; light(0, true); D = new Drive(CLEFT[0] - 0.3, CLEFT[1], Math.PI); D.who = 0; if (touch) D.calm = 0.86; guide = new Guide(-1); guide.stamp(tracks); cam.fresh = false; audio.playMusic(0); audio.setParty(0, 0.75); show('hud'); $('park').hidden = true; $('park').textContent = 'Park here'; say(HOW(touch), 6); }
 function sign() {
   G.a = D.rec.slice(); if (!G.a.length || end(G.a).x !== D.x) G.a.push([D.x, D.z, D.h]); G.b = null; go('sign'); bars(true); hush(); guide = null; audio.setEngine({ on: false, rpm: 0, load: 0 }); audio.setParty(0.55, 0.8); audio.setSlide(0); aerial([G.a]);
-  setTimeout(() => { if (S !== 'sign') return; $('e1').hidden = true; $('e2').textContent = ''; $('names').hidden = false; endButtons(['copy', 'preview', 'save', 'again']); show('end'); }, 2600);
+  setTimeout(() => { if (S !== 'sign') return; $('e1').hidden = true; $('e2').textContent = THEN; $('names').hidden = false; endButtons(['copy', 'preview', 'save', 'again']); show('end'); }, 2600);
 }
 function endButtons(list) { for (const b of $('acts').children) b.hidden = !list.includes(b.id); const f = [...$('acts').children].find(b => !b.hidden); [...$('acts').children].forEach(b => b.classList.toggle('main', b === f)); }
 function aerial(sets) { // frame everything that was drawn
   const b = new THREE.Box2(); for (const P of sets) for (const p of P) b.expandByPoint(new THREE.Vector2(p[0], p[1])); const c = b.getCenter(new THREE.Vector2()), s = b.getSize(new THREE.Vector2()); aerial.c = c; aerial.s = s;
 }
 function aerialCam() { // wide: the drawing on the right, the words on the left. Tall: the drawing above, the words below
-  const a = camera.aspect, f = 32, th = Math.tan(f * Math.PI / 360), clean = aerial.up === 0, tall = a < 1.25, barH = clean || full ? 0 : a < 1 ? 0.09 : Math.max(0, (1 - a / 2.2) / 2), top = barH + 0.06, bot = clean ? 0.07 : tall ? (S === 'finale' ? 0.47 : 0.40) : barH + 0.07, part = clean || tall ? 1 : 0.56, H = Math.max((aerial.s.y + 6) / (1 - top - bot) / 2 / th, (aerial.s.x + 8) / 2 / (th * a * part), 30) * 1.03, off = (bot - top) * H * th, sx = (1 - part) * H * th * a * 0.86;
+  const a = camera.aspect, f = 32, th = Math.tan(f * Math.PI / 360), clean = aerial.up === 0, tall = a < 1.25, barH = clean || full ? 0 : a < 1 ? 0.09 : Math.max(0, (1 - a / 2.2) / 2), top = barH + 0.06, bot = clean ? 0.07 : tall ? (S === 'finale' ? 0.47 : 0.53) : barH + 0.07, part = clean || tall ? 1 : 0.56, H = Math.max((aerial.s.y + 6) / (1 - top - bot) / 2 / th, (aerial.s.x + 8) / 2 / (th * a * part), 30) * 1.03, off = (bot - top) * H * th, sx = (1 - part) * H * th * a * 0.86;
   return [V(aerial.c.x - sx, H, aerial.c.y + off + H * 0.12), V(aerial.c.x - sx, 0, aerial.c.y + off), f]; }
 
 function playFilm(preview) {
@@ -92,11 +93,15 @@ function playFilm(preview) {
 function toMeet() {
   hush(); reset(true); go('meet'); bars(false); const g = end(G.a); film = null; stamps[0].lift(); stamps[1].lift(); bodies[0].place(g, 0); cars[0].group.visible = true; bodies[0].lights = 0.75;
   const heart = isHalf(G.a); dusk = cl(dusk, 0.40, 0.46);
-  if (heart) { D = new Drive(CLEFT[0] + 0.3, CLEFT[1], Math.PI); guide = new Guide(1); guide.stamp(tracks); }
+  if (heart) { D = new Drive(CLEFT[0] + 0.3, CLEFT[1], Math.PI); guide = new Guide(1); guide.stamp(tracks); LU.uLit.value = 1; }
   else { let a = Math.atan2(-g.x, -g.z); if (Math.hypot(g.x, g.z) < 12) a = 0.2; const x = Math.sin(a) * 41, z = Math.cos(a) * 41; D = new Drive(x, z, Math.atan2(g.x - x, g.z - z) + 0.35); }
   if (touch) D.calm = 0.86; D.who = 1; cars[1].group.visible = true; bodies[1].lights = 1; cam.fresh = false; meet = { g, t: 0, flash: 2.2, heart }; audio.setParty(0.1, 0.8);
   if (G.reply) { D = null; guide = null; meet.replay = 0; go('meetfilm'); bars(true); film = { P: G.b, shots: planFilm(G.b, 4), i: -1, drawn: 0, D: (G.b.length - 1) / HZ, second: true, t0: performance.now() }; audio.setParty(1, 1); return; }
-  audio.ignition(); show('hud'); $('park').hidden = true; say(heart ? `[${G.from || 'They'} drew half. The other half is yours.]` : `[${G.from ? G.from + ' flashes' : 'Someone flashes'} the headlights. Go to them.]`, 7); audio.horn();
+  audio.ignition(); show('hud'); $('park').hidden = true; say(heart ? `[${G.from || 'They'} drew half. Follow the line to the green car.]` : `[${G.from ? G.from + ' flashes' : 'Someone flashes'} the headlights. Go to them.]`, 5.5); audio.horn();
+}
+function hint(dt, sp, on) { // they were told where to go. If they do not move, say how; if they wander or stop, say where again
+  const M = meet, still = sp < 1 && !keys.size && !ptr.on; M.moved ||= sp > 3; M.lost = M.moved && (still || (M.heart ? !on : M.t > 16)) ? (M.lost || 0) + dt : 0; M.wait = (M.wait ?? 6) - dt; if (M.wait > 0) return;
+  if (!M.moved && still) { say(HOW(touch), 6); M.wait = 9; } else if (M.lost > 2.5) { say('[Drive up to the green car to finish.]', 5); M.wait = 12; }
 }
 function approach(o) { // the last metres drive themselves: round to the front, then nose to nose
   hush(); bars(true); const g = meet.g, f = V(Math.sin(g.h), 0, Math.cos(g.h)), N = Math.abs(cars[0].anchors.nose.z) + Math.abs(cars[1].anchors.nose.z), T = V(g.x, 0, g.z).addScaledVector(f, N - 0.05), p = V(o.x, 0, o.z), rel = p.clone().sub(V(g.x, 0, g.z)), n = V(-f.z, 0, f.x), side = Math.sign(rel.dot(n)) || 1, pts = [p, p.clone().add(V(o.vx, 0, o.vz).multiplyScalar(0.35))];
@@ -169,7 +174,7 @@ function tick(dt) {
     if (S === 'drive') { audio.setParty(cl(1 - (cd - 30) / 75, 0.02, 0.6), 0.75); if (D.t > 0.1 || keys.size || ptr.on) dusk = cl(D.t / MAX_S, 0, 1); if (D.t < 0.4 && !keys.size && !ptr.on && sp < 0.1 && D.parkT < 0) { D.t = 0; D.rec.length = 1; D.acc = 0; }
       if (guide) { if (guide.home) { D.park(REST); hush(); } else if (D.t > 2.6 && !D.s0) { D.s0 = 1; say('[Follow the line, or draw anything you like.]', 4.5); } }
       if (D.t > 7 && (!guide || guide.off > 9) && $('park').hidden && D.parkT < 0) { $('park').hidden = false; say('[The tracks are the drawing. You have until the light goes.]', 6); } if (D.t > 26 && !D.s1) { D.s1 = 1; say(touch ? '[Look from above to see what you drew.]' : '[Press C to see what you drew.]', 5); } if (D.t > 56 && !D.s2) { D.s2 = 1; say('[The light is going.]', 5); } if (D.t > MAX_S - 3) D.park(); if (D.parkT >= 0) $('hud').hidden = true; if (D.parked) sign(); }
-    else { const g = meet.g, M0 = guide && guide.off < 9; meet.t += dt; dusk = Math.min(0.52, dusk + dt / 220); live[0] = g; bodies[0].place(g, dt); meet.flash -= dt; if (meet.flash < 0) meet.flash = 5.5; bodies[0].flash = meet.flash > 4.6 && (meet.flash * 5 | 0) % 2 ? 1 : 0; const dg = Math.hypot(D.x - g.x, D.z - g.z); audio.setParty(cl(0.55 - dg / 90, 0.05, 0.6), 0.8); if ((M0 ? guide.left < 11 : dg < 13 && D.t > 1.5) || D.t > MAX_S - 6) { bodies[0].flash = 0; meet.rec = D.rec.slice(); meet.rec.push([D.x, D.z, D.h]); approach(D); } }
+    else { const g = meet.g, M0 = guide && guide.off < 9; meet.t += dt; dusk = Math.min(0.52, dusk + dt / 220); live[0] = g; bodies[0].place(g, dt); meet.flash -= dt; if (meet.flash < 0) meet.flash = 5.5; bodies[0].flash = meet.flash > 4.6 && (meet.flash * 5 | 0) % 2 ? 1 : 0; const dg = Math.hypot(D.x - g.x, D.z - g.z); audio.setParty(cl(0.55 - dg / 90, 0.05, 0.6), 0.8); hint(dt, sp, M0); if ((M0 ? guide.left < 11 : dg < 13 && D.t > 1.5) || D.t > MAX_S - 6) { bodies[0].flash = 0; meet.rec = D.rec.slice(); meet.rec.push([D.x, D.z, D.h]); approach(D); } }
   }
   else if (S === 'film') { if (filmStep(dt, 0)) { drawAll(film.P, 0, film.drawn, film.D); if (film.preview) { G.preview = true; toMeet(); } else toMeet(); } }
   else if (S === 'meetfilm') { live[0] = meet.g; bodies[0].place(meet.g, dt); dusk = Math.min(0.52, dusk + dt / 90); if (filmStep(dt, 1)) { drawAll(film.P, 1, film.drawn, film.D); const P = film.P, e = poseAt(P, film.D - 0.01, {}); meet.rec = P; film = null; approach(e); } }
@@ -221,7 +226,7 @@ async function copy(btn, url) { let ok = false; try { await navigator.clipboard.
 const sheet = touch && !!navigator.share; if (sheet) $('copy').textContent = 'Send it';
 async function send(btn, url, text) { if (sheet) try { await navigator.share({ text, url }); return; } catch (e) { if (e.name === 'AbortError') return; } copy(btn, url); }
 $('start').onclick = begin; $('park').onclick = () => D?.park(); $('above').onclick = toggleAbove; $('mute').onclick = mute;
-$('copy').onclick = e => { names(); G.day = dayNow(); send(e.target, urlFor(), G.a && isHalf(G.a) ? 'I drew half a heart. The other half is yours' : 'I drew this for you'); }; $('reply').onclick = e => send(e.target, urlFor(meet.rec), 'I drew the other half'); $('preview').onclick = () => { names(); playFilm(true); }; $('back').onclick = () => { GLOW.uGlow.value = -20; cars[1].group.visible = false; robin.group.visible = false; kissL.intensity = 0; tracks.clear(); stamps[0].lift(); drawAll(G.a, 0); const g = end(G.a); D = { x: g.x, z: g.z, h: g.h }; go('sign'); aerial([G.a]); $('end').hidden = true; setTimeout(() => { $('e1').hidden = true; $('names').hidden = false; endButtons(['copy', 'preview', 'save', 'again']); show('end'); }, 500); };
+$('copy').onclick = e => { names(); G.day = dayNow(); send(e.target, urlFor(), G.a && isHalf(G.a) ? 'I drew half a heart. The other half is yours' : 'I drew this for you'); }; $('reply').onclick = e => send(e.target, urlFor(meet.rec), 'I drew the other half'); $('preview').onclick = () => { names(); playFilm(true); }; $('back').onclick = () => { GLOW.uGlow.value = -20; cars[1].group.visible = false; robin.group.visible = false; kissL.intensity = 0; tracks.clear(); stamps[0].lift(); drawAll(G.a, 0); const g = end(G.a); D = { x: g.x, z: g.z, h: g.h }; go('sign'); aerial([G.a]); $('end').hidden = true; setTimeout(() => { $('e1').hidden = true; $('e2').textContent = THEN; $('names').hidden = false; endButtons(['copy', 'preview', 'save', 'again']); show('end'); }, 500); };
 $('again').onclick = () => { if (G.recv) { location.hash = ''; } Object.assign(G, { recv: false, reply: false, a: null, b: null }); cover = 0; drive(); }; $('own').onclick = $('again').onclick; $('replay').onclick = () => playFilm();
 async function savePicture(b) { // the browsers inside X, Instagram and TikTok block downloads: use the share sheet, or show the picture to press and hold
   if (touch) { const f = new File([b], 'last-light.jpg', { type: b.type }); if (navigator.canShare?.({ files: [f] })) try { await navigator.share({ files: [f] }); return; } catch (e) { if (e.name === 'AbortError') return; }

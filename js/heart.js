@@ -42,3 +42,11 @@ export function isHalf(P) {
   const e = P[P.length - 1]; if (!e || Math.hypot(e[0] - REST.x, e[1] - REST.z) > 7) return false; const H = half(-1); let n = 0, m = 0;
   for (let i = 0; i < H.length; i += 4) { m++; if (P.some(p => Math.hypot(p[0] - H[i][0], p[1] - H[i][1]) < 3.6)) n++; } return n / m > 0.72;
 }
+// Is the heart really there, with room inside for names? Each driver drew most of their half, and nobody drove where the names go.
+// The last metres to the tip drive themselves, so they do not count.
+export function whole(A, B) {
+  return [[A, -1], [B, 1]].every(([P, side]) => {
+    const H = half(side), L = H.slice(0, -26).filter((_, i) => i % 4 === 0), near = (p, d) => H.some(q => Math.hypot(p[0] - q[0], p[1] - q[1]) < d);
+    return L.filter(q => P.some(p => Math.hypot(p[0] - q[0], p[1] - q[1]) < 3.6)).length / L.length > 0.72 && P.filter(p => Math.abs(p[0]) < 19 && p[1] > -11 && p[1] < 10 && !near(p, 5)).length < 3;
+  });
+}
