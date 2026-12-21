@@ -63,6 +63,7 @@ h1{font-weight:500;font-size:clamp(52px,8.4vw,124px);line-height:.94;letter-spac
 #acts{display:flex;flex-wrap:wrap;gap:4px 30px}
 #acts .main{font-size:1.28em}
 #url{width:100%;font-size:16px;border-bottom:1px solid;padding:8px 0;user-select:text;-webkit-user-select:text}
+@media(pointer:coarse){body:not(.wide) #sub{bottom:auto;top:calc(max(11vh,84px) + env(safe-area-inset-top,0px))}}
 #thumb{position:fixed;left:-60px;top:-60px;width:120px;height:120px;z-index:3;pointer-events:none;opacity:0;transition:opacity .25s;overflow:visible;filter:drop-shadow(0 0 5px #0a0f1ecc)}#thumb.on{opacity:.9}
 .in{animation:in 1.1s cubic-bezier(.2,.7,.2,1)}
 @keyframes in{from{opacity:0}}

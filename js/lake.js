@@ -93,8 +93,8 @@ export function createLake(tracks, windows) {
         return c;
       }
       float rect(vec2 p,vec2 c,vec2 b){ vec2 d=abs(p-c)-b; return length(max(d,0.))+min(max(d.x,d.y),0.); }
-      // is this spot in the shadow of a box that spans heights h0..h1? The distance along the ray has one low point: close in on it.
-      float sweep(vec2 q,vec2 e,float h0,float h1,vec2 c,vec2 b){ float a=h0,z=h1; for(int i=0;i<9;i++){ float m=mix(a,z,.38),n=mix(a,z,.62); if(rect(q+e*m,c,b)<rect(q+e*n,c,b)) z=n; else a=m; } float h=(a+z)*.5, w=.05+h*.26; return 1.-smoothstep(-w,w,rect(q+e*h,c,b)); }
+      // is this spot in the shadow of a box that tapers from height h0 to h1? The distance along the ray has one low point: close in on it.
+      float sweep(vec2 q,vec2 e,float h0,float h1,vec2 c0,vec2 b0,vec2 c1,vec2 b1){ float a=0.,z=1.; for(int i=0;i<9;i++){ float m=mix(a,z,.38),n=mix(a,z,.62); if(rect(q+e*mix(h0,h1,m),mix(c0,c1,m),mix(b0,b1,m))<rect(q+e*mix(h0,h1,n),mix(c0,c1,n),mix(b0,b1,n))) z=n; else a=m; } float t=(a+z)*.5,h=mix(h0,h1,t), w=.05+h*.26; return 1.-smoothstep(-w,w,rect(q+e*h,mix(c0,c1,t),mix(b0,b1,t))); }
       void main(){
         vec2 p=w.xz; vec3 V=normalize(cameraPosition-w); float dist=length(cameraPosition-w);
         vec4 t=tr(p); float px=dist*.0011;
@@ -113,8 +113,8 @@ export function createLake(tracks, windows) {
         // ----- shadows of the cars, long because the sun is low
         float sh=1.; vec2 sd=normalize(uKey.xz); float rise=uKey.y/length(uKey.xz); float ao=1.;
         for(int i=0;i<2;i++){ if(uCarS[i].x<.5) continue; vec2 c=uCar[i].xy; float a=uCar[i].z; vec2 f=vec2(sin(a),cos(a)), rr=vec2(cos(a),-sin(a)); vec2 l=p-c;
-          if(length(l)<26.){ vec2 q=vec2(dot(l,rr),dot(l,f)), e=vec2(dot(sd,rr),dot(sd,f))/rise; float o=sweep(q,e,0.,.52,vec2(0.,-.02),vec2(.93,2.22)); o=max(o,sweep(q,e,.52,.80,vec2(0.,-.28),vec2(.88,1.92)));
-            o=max(o,sweep(q,e,.80,1.06,vec2(0.,-.52),vec2(.72,1.20))); o=max(o,sweep(q,e,1.06,1.30,vec2(0.,-.55),vec2(.56,.78))); o=max(o,sweep(q,e,1.20,1.35,vec2(0.,-2.2),vec2(.92,.20))*.9); sh=min(sh,1.-o*.93); }
+          if(length(l)<26.){ vec2 q=vec2(dot(l,rr),dot(l,f)), e=vec2(dot(sd,rr),dot(sd,f))/rise; float o=sweep(q,e,0.,.52,vec2(0.,-.02),vec2(.93,2.22),vec2(0.,-.02),vec2(.93,2.22)); o=max(o,sweep(q,e,.52,.82,vec2(0.,-.06),vec2(.93,2.16),vec2(0.,-.40),vec2(.80,1.50)));
+            o=max(o,sweep(q,e,.82,1.30,vec2(0.,-.42),vec2(.78,1.42),vec2(0.,-.52),vec2(.52,.55))); o=max(o,sweep(q,e,1.20,1.35,vec2(0.,-2.2),vec2(.92,.20),vec2(0.,-2.2),vec2(.92,.20))*.9); sh=min(sh,1.-o*.93); }
           vec2 b=abs(vec2(dot(l,rr),dot(l,f)))-vec2(.72,2.0); float dd=length(max(b,0.))+min(max(b.x,b.y),0.); ao=min(ao,mix(.10,1.,smoothstep(-.12,.62,dd))); }
         // ----- snow
         float raw=dot(N,uKey); float dif=max(raw,0.); float wrap=max((raw+.18)/1.18,0.)*.16;

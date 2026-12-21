@@ -49,7 +49,7 @@ const bars = on => document.body.classList.toggle('wide', on);
 let S = 'title', st = 0, dusk = 0, cover = 0, muted = false; const G = { a: null, b: null, to: '', from: '', note: '', day: dayNow(), recv: false, reply: false };
 const HOLD = BAR * 0.6; let guide = null, dim = 1; // the light that is left after the touch, before the forest answers
 let D = null, cam = { ap: 0, fp: null,  p: V(0, 2, 40), t: V(0, 1, 30), f: 40, r: 0 }, above = false, film = null, meet = null, wantAbove = false, startAt = 0;
-const go = s => { S = s; st = 0; }, link = readHash(location.hash);
+const go = s => { S = s; st = 0; $('thumb').classList.remove('on'); }, link = readHash(location.hash);
 if (link) { Object.assign(G, link, { recv: true, reply: !!link.b }); cover = snowedOver(link.day) ? 1 : 0; }
 
 function hush() { for (const id of ['title', 'hud', 'end']) $(id).hidden = true; say(''); }
@@ -186,13 +186,14 @@ function tick(dt) {
 // Three set-ups. Over the shoulder of the one who waited; then down on the ice with the sun between them; then back, as the forest lights up.
 function kissCam(dt, left) {
   const M = meet, tall = camera.aspect < 1, c = M.k, n = S === 'approach' && left > 3.4 && M.shot < 1 ? 0 : S === 'kiss' ? 2 : 1, cut = n !== M.shot; if (cut) { M.shot = n; M.near = 0; cam.fresh = false; } M.near += dt; const k = M.near;
-  if (n === 0) { const r = live[1] || M.g; shot(V(c.x, 0.62, c.z).addScaledVector(M.f, 0.7 + k * 0.05).addScaledVector(M.view, tall ? 4.4 : 3.5), V(r.x, 0.72, r.z).lerp(V(c.x, 0.7, c.z), 0.30), tall ? 38 : 34, dt, cut ? undefined : 7); cam.ap = 0.6; cam.fp = V(r.x, 0.6, r.z); }
+  if (n === 0 && !M.heart) { shot(V(c.x, 0.9, c.z).addScaledVector(M.view, tall ? 19 : 13.5).addScaledVector(M.f, 2.5 - k * 0.25), V(c.x, 1.1, c.z).addScaledVector(M.f, 0.8), tall ? 36 : 34, dt, cut ? undefined : 6); cam.ap = 0.4; cam.fp = V(c.x, 0.6, c.z); }
+  else if (n === 0) { const r = live[1] || M.g; shot(V(c.x, 0.62, c.z).addScaledVector(M.f, 0.7 + k * 0.05).addScaledVector(M.view, tall ? 4.4 : 3.5), V(r.x, 0.72, r.z).lerp(V(c.x, 0.7, c.z), 0.30), tall ? 38 : 34, dt, cut ? undefined : 7); cam.ap = 0.6; cam.fp = V(r.x, 0.6, r.z); }
   else if (n === 1) { shot(V(c.x, 0.15, c.z).addScaledVector(M.view, 5.6 - Math.min(k, 8) * 0.10), V(c.x, 0.60, c.z), tall ? 27 : 25); cam.ap = 0.75; cam.fp = V(c.x, 0.4, c.z); }
   else { const e = sm(k / 5); shot(V(c.x, 0.55 + e * 0.75, c.z).addScaledVector(M.view, (tall ? 13 : 9.6) + e * 1.8).addScaledVector(M.f, lerp(0.9, -0.5, e)), V(c.x, 1.30, c.z), tall ? 34 : 33, dt, cut ? undefined : 5); cam.ap = 0.30; cam.wide = 1.9; cam.fp = V(c.x, 0.6, c.z); }
 }
 // The mistletoe is where it should be: just over your own head, close to the lens and out of focus.
 function sprig() { const g = robin.group, on = S === 'kiss', [bird, hang] = g.children; g.visible = on; if (!on) return; robin.update(time * 0.6, { flap: 0 }); bird.visible = hang.children[0].visible = false; hang.position.set(0, 0, 0); hang.children[1].position.set(0, 0, 0); robin.uniforms.uGlow.value = 0.12;
-  const z = 0.95, th = Math.tan(camera.fov * Math.PI / 360) * z, bar = camera.aspect < 1 ? 0.82 : Math.min(1, camera.aspect / 2.2), out = sm((st - BAR * 2 + 0.7) / 0.7); g.position.set(-th * 0.16, th * bar + 0.115 + 0.12 * Math.exp(-st * 2.4) + out * 0.3, -z).applyMatrix4(camera.matrixWorld); g.quaternion.copy(camera.quaternion); }
+  const z = 0.95, th = Math.tan(camera.fov * Math.PI / 360) * z, bar = camera.aspect < 1 ? 0.82 : Math.min(1, camera.aspect / 2.2), out = sm((st - BAR * 2 + 0.7) / 0.7); g.position.set(-th * 0.16, th * bar + 0.15 + 0.12 * Math.exp(-st * 2.4) + out * 0.3, -z).applyMatrix4(camera.matrixWorld); g.quaternion.copy(camera.quaternion); }
 // Sharpness follows the machine: start from a pixel budget, step down if frames are late, and try once more when there is room.
 const budget = () => Math.min(devicePixelRatio || 1, low ? 2.25 : 2, Math.sqrt((low ? 1.5e6 : 3.5e6) / (innerWidth * innerHeight)));
 let mean = 1 / 60, held = 0, tried = null, enough = 0, ups = 2;
@@ -222,7 +223,7 @@ async function savePicture(b) { // the browsers inside X, Instagram and TikTok b
 $('shut').onclick = () => { $('pic').hidden = true; URL.revokeObjectURL($('shot').src); };
 $('save').onclick = async e => { if (!$('names').hidden) names(); const W = 2000, H = 1250, keep = [camera.aspect]; $('save').disabled = true; renderer.setSize(W, H, false); camera.aspect = W / H; post.size(W, H, 1); mirror.size(W * 1, H * 1); aerial.up = 0; const [p, t, f] = aerialCam(); cam.fresh = false; shot(p, t, f); post.grade.uFade.value = 0; tick(0); const k = document.createElement('canvas'); k.width = W; k.height = H; const x = k.getContext('2d'); x.drawImage(canvas, 0, 0); x.fillStyle = '#fff2d8'; x.font = '500 34px Jost, Futura, sans-serif'; const line = S === 'finale' && G.from && G.to ? `${G.from} and ${G.to}` : G.to ? `For ${G.to}${G.from ? `, from ${G.from}` : ''}` : G.from ? `From ${G.from}` : 'Last light'; x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowBlur = 14; x.fillText(line, 70, H - 70); aerial.up = undefined; size(); k.toBlob(b => { $('save').disabled = false; savePicture(b); }, 'image/jpeg', 0.93); };
 document.addEventListener('visibilitychange', () => document.hidden ? audio.suspend() : audio.resume()); addEventListener('hashchange', () => { const l = readHash(location.hash); if (l) location.reload(); });
-if (/^(localhost|127\.)/.test(location.hostname)) globalThis.ll = { G, get S() { return S; }, get D() { return D; }, get meet() { return meet; }, tick, keys, begin, drive, sign, playFilm, toMeet, info: renderer.info, cam, audio, get film() { return film; }, get pr() { return pr; }, setAbove: v => { above = v; }, auto(sec, fn) { for (let t = 0; t < sec; t += 1 / 60) { fn(t); tick(1 / 60); } }, sim(sec, fn) { // drive without drawing frames
+if (/^(localhost|127\.)/.test(location.hostname)) globalThis.ll = { renderer, scene, camera, post, mirror, tracks, LU, cars, bodies, set pr(v) { pr = v; size(); enough = 1e9; ups = 0; }, G, get S() { return S; }, get D() { return D; }, get meet() { return meet; }, tick, keys, begin, drive, sign, playFilm, toMeet, info: renderer.info, cam, audio, get film() { return film; }, get pr() { return pr; }, setAbove: v => { above = v; }, auto(sec, fn) { for (let t = 0; t < sec; t += 1 / 60) { fn(t); tick(1 / 60); } }, sim(sec, fn) { // drive without drawing frames
   for (let t = 0; t < sec; t += 1 / 60) { D.step(1 / 60, fn(t)); stamps[D.who].to(D.x, D.z, D.h); } tracks.flush(); dusk = cl(D.t / MAX_S, 0, 1); }, set dusk(v) { dusk = v; } };
 light(0.42, true); title();
 // get every material ready, the hidden ones too, so nothing stutters later; the sunset poster is on screen meanwhile
