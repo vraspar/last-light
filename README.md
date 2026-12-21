@@ -18,11 +18,12 @@ No build step. Run `python3 dev/serve.py`, then open http://localhost:8791
 - `js/drive.js` the driving
 - `js/heart.js` the two halves of the heart, and the help that keeps a driver on the line
 - `js/lake.js` tyre tracks, snow and ice
-- `js/sky.js`, `js/world.js` the light, the mountains, the forest
+- `js/letters.js` the tyre-track lettering, for headings and for names carved in the snow
+- `js/sky.js`, `js/world.js`, `js/trees.js` the light, the mountains, the forest
 - `js/post.js` the lens: focus, glow, grain
 - `js/song.js` the one place to change the song. Give any new file in `audio/` a new name, because browsers keep the old one for a week
 - `js/film.js` picks the best slides and cuts them to the beat
-- `js/car.js`, `js/props.js`, `js/audio.js` the GT3 RS, the cabin and robin, the sound
+- `js/car.js`, `js/props.js`, `js/audio.js` the GT3 RS, the cabin and mistletoe, the sound
 - `js/main.js` the story, the cameras and the buttons
 - `dev/` the local server, not deployed
 
