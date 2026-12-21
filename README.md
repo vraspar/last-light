@@ -25,7 +25,7 @@ No build step. Run `python3 dev/serve.py`, then open http://localhost:8791
 - `js/film.js` picks the best slides and cuts them to the beat
 - `js/car.js`, `js/props.js`, `js/audio.js` the GT3 RS, the cabin and mistletoe, the sound
 - `js/main.js` the story, the cameras and the buttons
-- `dev/` the local server, not deployed
+- `dev/` the local server, and `dev/film/`, which renders the clips frame by frame (`heart.mjs` is the one that was posted). Not deployed
 
 ## Credits
 
